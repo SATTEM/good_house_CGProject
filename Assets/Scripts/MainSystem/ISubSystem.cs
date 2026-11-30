@@ -1,4 +1,4 @@
-// 公共接口。主系统只需要维护一个 List<ISubSystem>。
+// 公共接口。
 public interface ISubSystem
 {
     // 子系统类型，用于主系统区分不同的子系统

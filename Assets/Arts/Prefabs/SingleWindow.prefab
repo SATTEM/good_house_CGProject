@@ -83,6 +83,16 @@ PrefabInstance:
       propertyPath: m_Name
       value: Frame
       objectReference: {fileID: 0}
+    - target: {fileID: -2105063858545804440, guid: 50da82a3134d29f4c9f441c6c0401a18,
+        type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: ec88c658046169b499b955b71e640246, type: 2}
+    - target: {fileID: -2105063858545804440, guid: 50da82a3134d29f4c9f441c6c0401a18,
+        type: 3}
+      propertyPath: m_Materials.Array.data[1]
+      value: 
+      objectReference: {fileID: 2100000, guid: ec88c658046169b499b955b71e640246, type: 2}
     - target: {fileID: 919132149155446097, guid: 50da82a3134d29f4c9f441c6c0401a18,
         type: 3}
       propertyPath: m_Name

@@ -10,6 +10,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 61d9f5427fa5f2e44915b5fb220a2a06,
         type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 61d9f5427fa5f2e44915b5fb220a2a06,
+        type: 3}
       propertyPath: m_LocalScale.y
       value: 0.75
       objectReference: {fileID: 0}
@@ -83,10 +88,20 @@ PrefabInstance:
       propertyPath: m_Name
       value: Left
       objectReference: {fileID: 0}
+    - target: {fileID: -6093592463355912122, guid: 61d9f5427fa5f2e44915b5fb220a2a06,
+        type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 76976f3fef6c6034fb259bed06ffb379, type: 2}
+    - target: {fileID: -804731622281664130, guid: 61d9f5427fa5f2e44915b5fb220a2a06,
+        type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 76976f3fef6c6034fb259bed06ffb379, type: 2}
     - target: {fileID: 919132149155446097, guid: 61d9f5427fa5f2e44915b5fb220a2a06,
         type: 3}
       propertyPath: m_Name
-      value: BottomLeftWindow
+      value: MainWindow
       objectReference: {fileID: 0}
     - target: {fileID: 2695613069335973601, guid: 61d9f5427fa5f2e44915b5fb220a2a06,
         type: 3}

@@ -7,13 +7,53 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mansion_door
-    second: {fileID: 2100000, guid: 2c09ab12b03ecb14f8c0e3271c7b6b79, type: 2}
+      name: Mansion Door
+    second: {fileID: 2100000, guid: 192f8bf8c1d494a41a6e7ab0045ee14c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: bras erode coro rust dark
+    second: {fileID: 2100000, guid: 84af9f178e8f06746b962e35ddf1f92b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: "t\xFCr.002"
+    second: {fileID: 2100000, guid: 4da300b04af8d244189f4741066fcfc2, type: 2}
   - first:
       type: UnityEngine:Texture2D
       assembly: UnityEngine.CoreModule
-      name: GateBaked
-    second: {fileID: 2800000, guid: d1a852e1d77b09846aed28b43a373b44, type: 3}
+      name: MansionDoorBaked
+    second: {fileID: 2800000, guid: e0a4d4bc0c9212846a587fb1ee50e783, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: brass reode corode rust dark 2_BaseColor
+    second: {fileID: 2800000, guid: 62c3cff5d69ceca45810ab279456d778, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: brass reode corode rust dark 2_Metallic
+    second: {fileID: 2800000, guid: 98ba6b9add54db148884ca3c5efb46a2, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: brass reode corode rust dark 2_Normal
+    second: {fileID: 2800000, guid: 853a394b24d6f5c4cb33eb33d6a662ac, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: brass reode corode rust dark 2_Roughness
+    second: {fileID: 2800000, guid: 9981bc9f4dd07794cb86d0a688ec7ed4, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: "t\xFCr 1_BaseColordw"
+    second: {fileID: 2800000, guid: 5d19f32ec43534e488a8c5788cc1366b, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: "t\xFCr 1_Roughness"
+    second: {fileID: 2800000, guid: 1e22e4284a4737c4e87cdc7752898df6, type: 3}
   materials:
     materialImportMode: 2
     materialName: 0

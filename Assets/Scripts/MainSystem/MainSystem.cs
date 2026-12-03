@@ -24,8 +24,6 @@ public class MainSystem : MonoBehaviour
         }
 
         Instance = this;
-        // 让主系统在场景切换时不会被销毁
-        DontDestroyOnLoad(gameObject);
     }
 
 

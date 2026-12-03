@@ -6,8 +6,9 @@ using UnityEngine.UI;
 namespace GoodHouse.UI
 {
     [RequireComponent(typeof(HouseUIManager))]
-    public sealed class HouseUIDemoBootstrap : MonoBehaviour
+    public sealed class HouseUIDemoBootstrap : MonoBehaviour, ISubSystem
     {
+        private static readonly Rect OverviewCameraRect = new Rect(.28f, .31f, .44f, .355f);
         private static readonly Color Bg = Hex("#07121D");
         private static readonly Color Surface = Hex("#102333");
         private static readonly Color Raised = Hex("#173044");
@@ -19,6 +20,8 @@ namespace GoodHouse.UI
         private Text[] tableValues;
         private string activeTopic = "solar";
         private Font font;
+        private Camera previewCamera;
+        private Rect originalCameraRect;
 
         private void Awake()
         {
@@ -26,14 +29,76 @@ namespace GoodHouse.UI
             font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Arial" }, 18);
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             BuildCanvas();
-            manager.DefinePresetIfMissing("overview", "header", "mode", "demo", "topics", "metrics", "detail", "footer");
-            manager.DefinePresetIfMissing("roam", "header", "mode", "topics", "metrics", "footer");
-            manager.DefinePresetIfMissing("presentation", "header", "mode", "demo", "detail", "footer");
+            InitializeCameraViewport();
+            manager.DefinePresetIfMissing("overview", "overviewBackground", "header", "mode", "demo", "topics", "metrics", "cameraView", "detail", "footer");
+            manager.DefinePresetIfMissing("roam", "background", "header", "mode", "topics", "metrics", "footer");
+            manager.DefinePresetIfMissing("presentation", "background", "header", "mode", "demo", "detail", "footer");
             manager.PresetChanged += OnPresetChanged;
             manager.MetricsUpdated += OnMetricsUpdated;
-            manager.ApplyPreset("overview");
+            manager.CommandRequested += OnCommandRequested;
+            if (MainSystem.Instance != null)
+                MainSystem.Instance.RegisterSubSystem(this);
+            else
+                manager.ApplyPreset("overview");
             SelectTopic("solar");
             manager.RefreshMetrics();
+        }
+
+        private void OnDestroy()
+        {
+            if (manager != null)
+            {
+                manager.PresetChanged -= OnPresetChanged;
+                manager.MetricsUpdated -= OnMetricsUpdated;
+                manager.CommandRequested -= OnCommandRequested;
+            }
+            if (previewCamera != null)
+                previewCamera.rect = originalCameraRect;
+            if (MainSystem.Instance != null)
+                MainSystem.Instance.UnregisterSubSystem(this);
+        }
+
+        public SubSystemType SystemType { get { return SubSystemType.UI; } }
+
+        public void ResetToDefault(SystemState newState)
+        {
+            OnSystemStateChange(newState);
+        }
+
+        public void OnSystemStateChange(SystemState newState)
+        {
+            string preset;
+            switch (newState)
+            {
+                case SystemState.Overview: preset = "overview"; break;
+                case SystemState.Wander: preset = "roam"; break;
+                case SystemState.Demostrate: preset = "presentation"; break;
+                default: throw new ArgumentOutOfRangeException(nameof(newState), newState, null);
+            }
+
+            if (!manager.ApplyPreset(preset))
+                Debug.LogError("UI preset is not configured: " + preset, this);
+        }
+
+        private void OnCommandRequested(string command)
+        {
+            if (MainSystem.Instance == null) return;
+
+            switch (command)
+            {
+                case "enter_overview":
+                    MainSystem.Instance.SwitchTo(SystemState.Overview);
+                    break;
+                case "enter_roam":
+                    MainSystem.Instance.SwitchTo(SystemState.Wander);
+                    break;
+                case "solar_demo":
+                case "rain_demo":
+                case "energy_demo":
+                case "auto_presentation":
+                    MainSystem.Instance.SwitchTo(SystemState.Demostrate);
+                    break;
+            }
         }
 
         private void BuildCanvas()
@@ -64,7 +129,18 @@ namespace GoodHouse.UI
             scaler.matchWidthOrHeight = .5f;
             var root = canvasObject.GetComponent<RectTransform>();
             Stretch(root);
-            Panel("Background", root, 0, 0, 1, 1, Bg);
+            var background = Panel("Background", root, 0, 0, 1, 1, Bg);
+            manager.Register("background", background.gameObject);
+
+            var overviewBackgroundObject = new GameObject("Overview Background", typeof(RectTransform));
+            var overviewBackground = overviewBackgroundObject.GetComponent<RectTransform>();
+            overviewBackground.SetParent(root, false);
+            Stretch(overviewBackground);
+            manager.Register("overviewBackground", overviewBackground.gameObject);
+            Panel("Overview Background Top", overviewBackground, 0, OverviewCameraRect.yMax, 1, 1, Bg);
+            Panel("Overview Background Bottom", overviewBackground, 0, 0, 1, OverviewCameraRect.yMin, Bg);
+            Panel("Overview Background Left", overviewBackground, 0, OverviewCameraRect.yMin, OverviewCameraRect.xMin, OverviewCameraRect.yMax, Bg);
+            Panel("Overview Background Right", overviewBackground, OverviewCameraRect.xMax, OverviewCameraRect.yMin, 1, OverviewCameraRect.yMax, Bg);
 
             var header = Panel("Header", root, 0, .89f, 1, 1, Surface);
             manager.Register("header", header.gameObject);
@@ -103,7 +179,14 @@ namespace GoodHouse.UI
             rainValue = TextAt("8.4 t", metrics, .07f, .29f, .92f, .45f, 35, Accent, FontStyle.Bold);
             ButtonAt("刷新数据  ↻", metrics, .07f, .08f, .93f, .21f, () => { manager.RefreshMetrics(); manager.Trigger("refresh_metrics"); statusLabel.text = "数据已刷新"; });
 
-            var detail = Panel("Data detail", root, .28f, .31f, .72f, .665f, Surface);
+            var cameraViewObject = new GameObject("Main Camera View", typeof(RectTransform));
+            var cameraView = cameraViewObject.GetComponent<RectTransform>();
+            cameraView.SetParent(root, false);
+            Place(cameraView, OverviewCameraRect.xMin, OverviewCameraRect.yMin, OverviewCameraRect.xMax, OverviewCameraRect.yMax);
+            manager.Register("cameraView", cameraView.gameObject);
+            TextAt("主摄像机画面", cameraView, .025f, .91f, .55f, .99f, 15, Accent, FontStyle.Bold);
+
+            var detail = Panel("Data detail", root, .28f, .085f, .72f, .30f, Surface);
             manager.Register("detail", detail.gameObject);
             detailTitle = TextAt("光伏发电", detail, .045f, .80f, .94f, .94f, 27, White, FontStyle.Bold);
             detailSubtitle = TextAt("屋顶光伏阵列运行数据", detail, .045f, .68f, .94f, .79f, 16, Muted);
@@ -122,6 +205,18 @@ namespace GoodHouse.UI
             manager.Register("footer", footer.gameObject);
             statusLabel = TextAt("就绪 · 请选择演示项目", footer, .035f, .15f, .70f, .85f, 17, Muted);
             ButtonAt("返回总览", footer, .82f, .16f, .97f, .84f, () => SwitchMode("overview"));
+        }
+
+        private void InitializeCameraViewport()
+        {
+            previewCamera = Camera.main;
+            if (previewCamera == null)
+            {
+                Debug.LogError("MainCamera is required to show the camera viewport.", this);
+                return;
+            }
+
+            originalCameraRect = previewCamera.rect;
         }
 
         private void SwitchMode(string preset)
@@ -148,6 +243,8 @@ namespace GoodHouse.UI
 
         private void OnPresetChanged(string preset)
         {
+            if (previewCamera != null)
+                previewCamera.rect = preset == "overview" ? OverviewCameraRect : originalCameraRect;
             modeLabel.text = preset == "roam" ? "当前：漫游" : preset == "presentation" ? "当前：演示" : "当前：总览";
         }
 

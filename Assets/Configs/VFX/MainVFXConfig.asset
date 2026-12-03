@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 417b84e441187554fb9a919c54d011b7, type: 3}
+  m_Name: MainVFXConfig
+  m_EditorClassIdentifier: 
+  entries:
+  - vfxID: 0
+    prefab: {fileID: 8149985278582899144, guid: 6fd90ec8ec1b4ea41b5d0bb1fd00fe83,
+      type: 3}
+  - vfxID: 1
+    prefab: {fileID: 2142191990780694968, guid: 08ba9a243926cc948a39fad98f37c837,
+      type: 3}
+  - vfxID: 2
+    prefab: {fileID: 1074396100578875249, guid: a3364b010cdbeb44e8dc58b1fb7353e8,
+      type: 3}
+  - vfxID: 3
+    prefab: {fileID: 853784247609077202, guid: 1bf98e9421e582145ae65664870f385f, type: 3}
+  - vfxID: 4
+    prefab: {fileID: 1569989096049423890, guid: 36802ac164148964e98db8dc640f13a3,
+      type: 3}

@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2640785706513753036}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: ShowerSet
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -44,7 +44,7 @@ GameObject:
   - component: {fileID: 4483916287798234881}
   - component: {fileID: 8382360406369428468}
   - component: {fileID: 8614705244502339580}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Hand shower
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -128,7 +128,7 @@ GameObject:
   - component: {fileID: 1356542464518727782}
   - component: {fileID: 8161134244564655729}
   - component: {fileID: 1895749633045337721}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Shower
   m_TagString: Untagged
   m_Icon: {fileID: 0}

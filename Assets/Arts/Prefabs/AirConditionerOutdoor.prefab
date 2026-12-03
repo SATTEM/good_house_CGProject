@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 6738335600790524070}
   - component: {fileID: 7110441307186352929}
   - component: {fileID: 4741116739385821291}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Cylinder.005
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -94,7 +94,7 @@ GameObject:
   - component: {fileID: 439198265039213984}
   - component: {fileID: 390384342453997930}
   - component: {fileID: 4719344096851077248}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Circle.003
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -177,7 +177,7 @@ GameObject:
   - component: {fileID: 8990807405206202402}
   - component: {fileID: 9165320698172124323}
   - component: {fileID: 4149741290894157330}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Cylinder.006
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -258,7 +258,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2747532351379565992}
-  m_Layer: 0
+  - component: {fileID: 8935886710596545359}
+  m_Layer: 16
   m_Name: AirConditionerOutdoor
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -286,6 +287,27 @@ Transform:
   - {fileID: 7333196974672244343}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: -90, z: 0}
+--- !u!65 &8935886710596545359
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3272677330391086866}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.84, y: 0.6, z: 0.28}
+  m_Center: {x: 0, y: 0.03, z: 0.15}
 --- !u!1 &3773105514884110881
 GameObject:
   m_ObjectHideFlags: 0
@@ -297,7 +319,7 @@ GameObject:
   - component: {fileID: 7075055135357795244}
   - component: {fileID: 6544525866153825017}
   - component: {fileID: 775954562536073733}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Cube.004
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -381,7 +403,7 @@ GameObject:
   - component: {fileID: 7333196974672244343}
   - component: {fileID: 7063284297447920756}
   - component: {fileID: 3726701359487248537}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Plane
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -464,7 +486,7 @@ GameObject:
   - component: {fileID: 1729415369704324828}
   - component: {fileID: 5403339028513196838}
   - component: {fileID: 4166795061909994016}
-  m_Layer: 0
+  m_Layer: 16
   m_Name: Fans
   m_TagString: Untagged
   m_Icon: {fileID: 0}

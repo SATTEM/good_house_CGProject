@@ -1,0 +1,234 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace GoodHouse.Characters
+{
+    public sealed class CharacterSystem : MonoBehaviour
+    {
+        [SerializeField] private CharacterCatalog catalog;
+        private readonly Dictionary<string, CharacterActor> actors = new Dictionary<string, CharacterActor>();
+        private readonly Dictionary<string, CharacterActor> savedActors = new Dictionary<string, CharacterActor>();
+        private CharacterScript script;
+        private Coroutine scriptRunner;
+        private int nextStep;
+        private int queuedSteps;
+        private bool scriptMode;
+
+        public bool IsScriptMode { get { return scriptMode; } }
+        public bool IsStepRunning { get { return scriptRunner != null; } }
+        public int RemainingSteps { get { return script == null ? 0 : script.steps.Count - nextStep; } }
+        public event Action<int, bool> StepFinished;
+
+        public CharacterCatalog Catalog { get { return catalog; } set { catalog = value; } }
+
+        public bool TryGet(string objectId, out CharacterActor actor)
+        {
+            return actors.TryGetValue(objectId, out actor);
+        }
+
+        public bool TryCreate(CharacterSpawn spawn, out CharacterActor actor, out string error)
+        {
+            actor = null;
+            if (catalog == null || !catalog.Validate(out error)) return false;
+            if (spawn == null || string.IsNullOrWhiteSpace(spawn.objectId) || actors.ContainsKey(spawn.objectId))
+            {
+                error = "Empty or duplicate object ID.";
+                return false;
+            }
+            var model = catalog.Find(spawn.modelId);
+            if (model == null)
+            {
+                error = "Unknown model ID: " + spawn.modelId;
+                return false;
+            }
+            var instance = Instantiate(model.prefab, spawn.position, Quaternion.Euler(spawn.eulerAngles), transform);
+            instance.name = spawn.objectId;
+            actor = instance.GetComponent<CharacterActor>();
+            if (actor == null) actor = instance.AddComponent<CharacterActor>();
+            actor.Initialize(spawn.objectId, model, spawn.position, Quaternion.Euler(spawn.eulerAngles), spawn.visible);
+            actors.Add(spawn.objectId, actor);
+            error = null;
+            return true;
+        }
+
+        public bool TryRemove(string objectId)
+        {
+            if (!actors.TryGetValue(objectId, out var actor)) return false;
+            actors.Remove(objectId);
+            actor.CancelAction();
+            Destroy(actor.gameObject);
+            return true;
+        }
+
+        public bool TryCreateBatch(IList<CharacterSpawn> spawns, out string error)
+        {
+            if (spawns == null) { error = "Spawn list is null."; return false; }
+            if (!ValidateSpawns(spawns, false, out error)) return false;
+            var created = new List<string>();
+            foreach (var spawn in spawns)
+            {
+                if (TryCreate(spawn, out _, out error)) { created.Add(spawn.objectId); continue; }
+                foreach (var id in created) TryRemove(id);
+                return false;
+            }
+            return true;
+        }
+
+        public bool LoadScript(CharacterScript value, out string error)
+        {
+            if (scriptMode) { error = "Exit script mode before replacing the script."; return false; }
+            if (value == null || value.initialCharacters == null || value.steps == null)
+            {
+                error = "Script or its lists are null.";
+                return false;
+            }
+            if (!ValidateSpawns(value.initialCharacters, true, out error)) return false;
+            var ids = new Dictionary<string, CharacterCatalog.Model>();
+            foreach (var spawn in value.initialCharacters) ids.Add(spawn.objectId, catalog.Find(spawn.modelId));
+            int lastIndex = int.MinValue;
+            foreach (var step in value.steps)
+            {
+                if (step == null || step.commands == null || step.index <= lastIndex)
+                {
+                    error = "Time step indices must be strictly increasing.";
+                    return false;
+                }
+                lastIndex = step.index;
+                var used = new HashSet<string>();
+                foreach (var command in step.commands)
+                {
+                    if (command == null || !ids.TryGetValue(command.objectId ?? "", out var model) || !used.Add(command.objectId))
+                    {
+                        error = "Unknown or repeated object ID in step " + step.index;
+                        return false;
+                    }
+                    if (!Enum.IsDefined(typeof(CharacterOperation), command.operation))
+                    {
+                        error = "Unknown operation in step " + step.index;
+                        return false;
+                    }
+                    if (command.operation == CharacterOperation.PlayAnimation &&
+                        (model.animatorController == null || model.FindAnimation(command.animationId) == null))
+                    {
+                        error = "Model " + model.modelId + " has no animation ID " + command.animationId;
+                        return false;
+                    }
+                }
+            }
+            // Keep an owned copy: callers may reuse or edit their input after loading.
+            script = JsonUtility.FromJson<CharacterScript>(JsonUtility.ToJson(value));
+            error = null;
+            return true;
+        }
+
+        public bool InitAsScript(out string error)
+        {
+            if (scriptMode || script == null) { error = "No loaded script, or already in script mode."; return false; }
+            foreach (var pair in actors)
+            {
+                pair.Value.CancelAction();
+                savedActors.Add(pair.Key, pair.Value);
+                pair.Value.gameObject.SetActive(false);
+            }
+            actors.Clear();
+            scriptMode = true;
+            nextStep = 0;
+            queuedSteps = 0;
+            if (TryCreateBatch(script.initialCharacters, out error)) return true;
+            ExitScript();
+            return false;
+        }
+
+        // Each call queues exactly one time step. The runner waits until every
+        // asynchronous command in a step finishes before starting the next.
+        public bool PerformScript()
+        {
+            if (!scriptMode || nextStep + queuedSteps >= script.steps.Count) return false;
+            ++queuedSteps;
+            if (scriptRunner == null) scriptRunner = StartCoroutine(RunSteps());
+            return true;
+        }
+
+        public void ExitScript()
+        {
+            if (!scriptMode) return;
+            if (scriptRunner != null) StopCoroutine(scriptRunner);
+            scriptRunner = null;
+            queuedSteps = 0;
+            foreach (var actor in actors.Values)
+            {
+                actor.CancelAction();
+                Destroy(actor.gameObject);
+            }
+            actors.Clear();
+            foreach (var pair in savedActors)
+            {
+                pair.Value.gameObject.SetActive(true);
+                actors.Add(pair.Key, pair.Value);
+            }
+            savedActors.Clear();
+            scriptMode = false;
+        }
+
+        private IEnumerator RunSteps()
+        {
+            while (queuedSteps > 0 && scriptMode)
+            {
+                --queuedSteps;
+                var step = script.steps[nextStep++];
+                int pending = 0;
+                bool succeeded = true;
+                foreach (var command in step.commands)
+                {
+                    var actor = actors[command.objectId];
+                    switch (command.operation)
+                    {
+                        case CharacterOperation.Move:
+                            ++pending;
+                            if (!actor.TryMoveTo(command.vector, command.run, ok => { if (!ok) succeeded = false; --pending; }))
+                            { --pending; succeeded = false; }
+                            break;
+                        case CharacterOperation.PlayAnimation:
+                            ++pending;
+                            if (!actor.TryPlayAnimation(command.animationId, ok => { if (!ok) succeeded = false; --pending; }))
+                            { --pending; succeeded = false; }
+                            break;
+                        case CharacterOperation.Face:
+                            actor.Face(command.vector);
+                            break;
+                        case CharacterOperation.SetVisible:
+                            actor.SetVisible(command.visible);
+                            break;
+                    }
+                }
+                while (pending > 0 && scriptMode) yield return null;
+                if (scriptMode && StepFinished != null) StepFinished(step.index, succeeded);
+            }
+            scriptRunner = null;
+        }
+
+        private bool ValidateSpawns(IList<CharacterSpawn> spawns, bool ignoreCurrentActors, out string error)
+        {
+            if (catalog == null || !catalog.Validate(out error)) return false;
+            var ids = new HashSet<string>();
+            foreach (var spawn in spawns)
+            {
+                if (spawn == null || string.IsNullOrWhiteSpace(spawn.objectId) || !ids.Add(spawn.objectId) ||
+                    (!ignoreCurrentActors && actors.ContainsKey(spawn.objectId)))
+                { error = "Empty or duplicate object ID."; return false; }
+                if (catalog.Find(spawn.modelId) == null)
+                { error = "Unknown model ID: " + spawn.modelId; return false; }
+            }
+            error = null;
+            return true;
+        }
+
+        private void OnDestroy()
+        {
+            if (scriptMode) ExitScript();
+        }
+    }
+}

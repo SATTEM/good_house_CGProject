@@ -2,6 +2,8 @@
 
 适配仓库的 Unity 2022.3.62f3c1。命名空间为 `GoodHouse.Characters`。将本目录放在 `Assets/GoodHouseCharacters` 下使用。系统不依赖第三方插件，寻路使用 Unity 内置 `NavMeshAgent`。
 
+本模块实现仓库现有的 `ISubSystem`，向 `MainSystem` 注册为 `SubSystemType.Character`。主系统的 `ResetAllSubSystems` 会调用 `ExitScript` 恢复演示前角色；状态切换本身不自动开始演示。可通过 `MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character)` 获取它。
+
 ## 快速运行
 
 1. 在 Unity 中执行 **Good House → Characters → Create Demo Assets**，生成 `Demo` 模型目录、预制体和带 `Idle/Walk/Run/Wave` 的 Animator Controller。该模型是胶囊体，只用于验证接口。

@@ -6,7 +6,7 @@ using UnityEngine.AI;
 
 namespace GoodHouse.Characters
 {
-    public sealed class CharacterSystem : MonoBehaviour
+    public sealed class CharacterSystem : MonoBehaviour, ISubSystem
     {
         [SerializeField] private CharacterCatalog catalog;
         private readonly Dictionary<string, CharacterActor> actors = new Dictionary<string, CharacterActor>();
@@ -16,6 +16,7 @@ namespace GoodHouse.Characters
         private int nextStep;
         private int queuedSteps;
         private bool scriptMode;
+        private bool registered;
 
         public bool IsScriptMode { get { return scriptMode; } }
         public bool IsStepRunning { get { return scriptRunner != null; } }
@@ -23,6 +24,27 @@ namespace GoodHouse.Characters
         public event Action<int, bool> StepFinished;
 
         public CharacterCatalog Catalog { get { return catalog; } set { catalog = value; } }
+        public SubSystemType SystemType { get { return SubSystemType.Character; } }
+
+        private void Start()
+        {
+            if (MainSystem.Instance != null &&
+                MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character) == null)
+            {
+                MainSystem.Instance.RegisterSubSystem(this);
+                registered = true;
+            }
+        }
+
+        public void ResetToDefault(SystemState newState)
+        {
+            ExitScript();
+        }
+
+        public void OnSystemStateChange(SystemState newState)
+        {
+            // The caller chooses when to enter and leave scripted presentation.
+        }
 
         public bool TryGet(string objectId, out CharacterActor actor)
         {
@@ -229,6 +251,7 @@ namespace GoodHouse.Characters
         private void OnDestroy()
         {
             if (scriptMode) ExitScript();
+            if (registered && MainSystem.Instance != null) MainSystem.Instance.UnregisterSubSystem(this);
         }
     }
 }

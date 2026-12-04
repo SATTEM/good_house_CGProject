@@ -81,7 +81,7 @@ namespace GoodHouse.Characters.Editor
             var bounceCurve = new AnimationCurve(new Keyframe(0, 1), new Keyframe(0.25f, 1 + bounce), new Keyframe(0.5f, 1), new Keyframe(0.75f, 1 + bounce), new Keyframe(1, 1));
             AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Body", typeof(Transform), "m_LocalPosition.y"), bounceCurve);
             AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Arm", typeof(Transform), "localEulerAnglesRaw.z"), AnimationCurve.Constant(0, 1, armAngle));
-            AnimationUtility.SetAnimationClipSettings(clip, new AnimationClipSettings { loopTime = loop });
+            AnimationUtility.SetAnimationClipSettings(clip, new AnimationClipSettings { startTime = 0f, stopTime = 1f, loopTime = loop });
             var state = controller.layers[0].stateMachine.AddState(name);
             state.motion = clip;
             return state;

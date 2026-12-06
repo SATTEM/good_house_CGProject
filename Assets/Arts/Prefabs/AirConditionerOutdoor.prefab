@@ -404,7 +404,7 @@ GameObject:
   - component: {fileID: 7063284297447920756}
   - component: {fileID: 3726701359487248537}
   m_Layer: 16
-  m_Name: Plane
+  m_Name: Fans
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -487,7 +487,7 @@ GameObject:
   - component: {fileID: 5403339028513196838}
   - component: {fileID: 4166795061909994016}
   m_Layer: 16
-  m_Name: Fans
+  m_Name: Fence
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

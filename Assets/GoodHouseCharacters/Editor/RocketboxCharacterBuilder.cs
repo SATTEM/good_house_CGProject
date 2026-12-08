@@ -13,7 +13,7 @@ namespace GoodHouse.Characters.Editor
     public static class RocketboxCharacterBuilder
     {
         private const string Root = "Assets/GoodHouseCharacters";
-        private const string Source = Root + "/RocketboxCharacters";
+        private const string Source = "Assets/Arts/Characters";
         private const string Generated = Root + "/RocketboxGenerated";
         private const string Scenes = Root + "/Scenes";
 
@@ -43,7 +43,7 @@ namespace GoodHouse.Characters.Editor
 
         private static CharacterCatalog.Model BuildModel(string id, string fileStem, string animationFolder)
         {
-            string modelPath = Source + "/Characters/" + fileStem + "/" + fileStem + ".fbx";
+            string modelPath = Source + "/Models/" + fileStem + "/" + fileStem + ".fbx";
             AssetDatabase.ImportAsset(modelPath, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
             var modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (modelAsset == null) throw new InvalidOperationException("Missing Rocketbox model: " + modelPath);
@@ -72,6 +72,7 @@ namespace GoodHouse.Characters.Editor
             var child = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset);
             child.transform.SetParent(root.transform, false);
             child.transform.localPosition = Vector3.zero;
+            BindMaterials(child, id == "Male" ? "m002" : "f001");
             var agent = root.AddComponent<UnityEngine.AI.NavMeshAgent>();
             agent.radius = 0.3f;
             agent.height = 1.8f;
@@ -85,6 +86,31 @@ namespace GoodHouse.Characters.Editor
                 idleState = "Idle", walkState = "Walk", runState = "Walk",
                 walkSpeed = 1.5f, runSpeed = 3f, animations = actions
             };
+        }
+
+        private static void BindMaterials(GameObject model, string prefix)
+        {
+            int bound = 0;
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+            {
+                var slots = renderer.sharedMaterials;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    if (slots[i] == null) continue;
+                    foreach (var part in new[] { "body", "head", "opacity" })
+                    {
+                        if (slots[i].name.IndexOf(prefix + "_" + part, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        var path = Source + "/Materials/" + prefix + "_" + part + ".mat";
+                        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                        if (material == null) throw new InvalidOperationException("Missing material: " + path);
+                        slots[i] = material;
+                        bound++;
+                        break;
+                    }
+                }
+                renderer.sharedMaterials = slots;
+            }
+            if (bound == 0) throw new InvalidOperationException("No Rocketbox material slots matched " + prefix);
         }
 
         private static void BuildScene(CharacterCatalog catalog)

@@ -1,11 +1,11 @@
 # Good House 角色系统
 
-本目录是仓库 `Assets/GoodHouseCharacters` 的完整源文件。适配 Unity 2022.3.62f3c1，包含两名 Microsoft Rocketbox 人物、男女各七个 FBX 动画、贴图、MIT 许可、角色系统源码和演示生成器。
+角色系统代码位于 `Assets/GoodHouseCharacters`；独立人物素材目录位于 `Assets/Arts/Characters`，其中包含两名 Microsoft Rocketbox 人物、男女各七个 FBX 动画、贴图、六个 URP `.mat` 材质及 MIT 许可。适配 Unity 2022.3.62f3c1。本地交付中两部分分别位于 `GoodHouseCharacters` 和 `Assets/Arts/Characters`。
 
 ## 打开演示
 
 1. 使用项目指定的 Unity 版本打开工程，等待素材导入。
-2. 执行菜单 **Good House → Characters → Build Rocketbox Demo**。工具生成 `RocketboxGenerated/Male.prefab`、`Female.prefab`、对应 Animator Controller 和 `RocketboxCatalog.asset`，并保存 `Scenes/RocketboxDemo.unity`。
+2. 执行菜单 **Good House → Characters → Build Rocketbox Demo**。工具读取 `Assets/Arts/Characters/Materials` 中的 `.mat`，将其绑定到模型的 body、head、opacity 材质槽，生成 `RocketboxGenerated/Male.prefab`、`Female.prefab`、对应 Animator Controller 和 `RocketboxCatalog.asset`，并保存 `Scenes/RocketboxDemo.unity`。
 3. 打开演示场景，点击 Play。场景运行时从地面网格生成演示用 NavMesh；正式场景应使用自身烘焙的 NavMesh。
 4. 左上角依次点击 **Load example script**、**Enter script mode**、**Next time step**。第一次时间步让男女角色相向移动，第二次播放左右演示手势，第三次改变朝向和可见性。快速连续点击会排队。点击 **Exit and restore** 恢复演示前的原角色。
 
@@ -33,6 +33,6 @@
 
 ## 素材来源与验证
 
-人物及动画来自 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)，按 MIT 许可分发，见 `RocketboxCharacters/License/LICENSE.md`。导入设置位于 `RocketboxCharacters/Editor/RocketboxAssetSetup.cs`。两名人物约 7440/8732 个三角面，均有 80 个 LimbNode 骨骼；素材清单和源文件在相邻的 `大作业2/人物模型素材包`。
+人物及动画来自 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)，按 MIT 许可分发，见 `Assets/Arts/Characters/License/LICENSE.md`。导入设置位于 `Assets/Arts/Characters/Editor/RocketboxAssetSetup.cs`。六个 `.mat` 使用 URP Lit 的 Specular 工作流，body/head 绑定 BaseColor、Normal、SpecularGloss，opacity 使用 Alpha Clipping。两名人物约 7440/8732 个三角面，均有 80 个 LimbNode 骨骼；素材清单和源文件在相邻的 `大作业2/人物模型素材包`。
 
 源码已使用本机 Unity 6 随附程序集完成 C# 编译检查。当前执行环境缺少有效 Unity Editor 许可证，未能实际运行菜单生成器和 Play 模式；在 Unity 2022 项目中首次打开时仍需检查 FBX 导入后的外观、骨骼映射、足底位置和动画播放。

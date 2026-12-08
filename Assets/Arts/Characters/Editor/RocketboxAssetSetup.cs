@@ -6,7 +6,7 @@ using UnityEngine;
 // Scoped to this asset pack. Supports Built-in Standard Specular and URP Lit.
 public sealed class RocketboxAssetSetup : AssetPostprocessor
 {
-    private bool IsPack { get { return assetPath.Contains("/RocketboxCharacters/"); } }
+    private bool IsPack { get { return assetPath.Contains("/Arts/Characters/"); } }
 
     void OnPreprocessModel()
     {

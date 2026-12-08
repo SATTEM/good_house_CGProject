@@ -16,6 +16,7 @@ namespace GoodHouse.Characters
         private CharacterCatalog.Model model;
         private NavMeshAgent agent;
         private Animator animator;
+        private Transform head;
         private Renderer[] renderers;
         private Coroutine currentAction;
         private Action<bool> completion;
@@ -31,6 +32,13 @@ namespace GoodHouse.Characters
             transform.SetPositionAndRotation(position, rotation);
             agent = GetComponent<NavMeshAgent>();
             animator = GetComponentInChildren<Animator>();
+            if (animator != null && animator.isHuman)
+                head = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (head == null)
+            {
+                foreach (var bone in GetComponentsInChildren<Transform>(true))
+                    if (bone.name == "Bip01 Head") { head = bone; break; }
+            }
             renderers = GetComponentsInChildren<Renderer>(true);
             agent.speed = model.walkSpeed;
             agent.updateRotation = true;
@@ -56,6 +64,15 @@ namespace GoodHouse.Characters
             var action = model.FindAnimation(id);
             return action != null && animator != null && animator.runtimeAnimatorController != null &&
                    animator.HasState(0, Animator.StringToHash(action.stateName));
+        }
+
+        // World-space head pose for the camera subsystem. Returns false when
+        // the configured model has no discoverable head bone.
+        public bool TryGetHeadPose(out Vector3 position, out Quaternion rotation)
+        {
+            position = head != null ? head.position : Vector3.zero;
+            rotation = head != null ? head.rotation : Quaternion.identity;
+            return head != null;
         }
 
         public bool TryMoveTo(Vector3 destination, bool run, Action<bool> onComplete = null)

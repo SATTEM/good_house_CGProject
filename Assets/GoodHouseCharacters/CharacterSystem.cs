@@ -11,6 +11,7 @@ namespace GoodHouse.Characters
         [SerializeField] private CharacterCatalog catalog;
         private readonly Dictionary<string, CharacterActor> actors = new Dictionary<string, CharacterActor>();
         private readonly Dictionary<string, CharacterActor> savedActors = new Dictionary<string, CharacterActor>();
+        private readonly Dictionary<string, bool> savedActive = new Dictionary<string, bool>();
         private CharacterScript script;
         private Coroutine scriptRunner;
         private int nextStep;
@@ -154,6 +155,7 @@ namespace GoodHouse.Characters
             {
                 pair.Value.CancelAction();
                 savedActors.Add(pair.Key, pair.Value);
+                savedActive.Add(pair.Key, pair.Value.gameObject.activeSelf);
                 pair.Value.gameObject.SetActive(false);
             }
             actors.Clear();
@@ -189,15 +191,19 @@ namespace GoodHouse.Characters
             actors.Clear();
             foreach (var pair in savedActors)
             {
-                pair.Value.gameObject.SetActive(true);
+                pair.Value.gameObject.SetActive(savedActive[pair.Key]);
                 actors.Add(pair.Key, pair.Value);
             }
             savedActors.Clear();
+            savedActive.Clear();
             scriptMode = false;
         }
 
         private IEnumerator RunSteps()
         {
+            // Ensure StartCoroutine returns and assigns scriptRunner before any
+            // step can complete synchronously (Face / SetVisible only).
+            yield return null;
             while (queuedSteps > 0 && scriptMode)
             {
                 --queuedSteps;

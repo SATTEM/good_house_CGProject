@@ -6,15 +6,24 @@ namespace GoodHouse.Characters
     public sealed class CharacterDemo : MonoBehaviour
     {
         [SerializeField] private CharacterSystem system;
-        [SerializeField] private string modelId = "Demo";
-        [SerializeField] private Vector3 firstPoint = new Vector3(0, 0, 0);
-        [SerializeField] private Vector3 secondPoint = new Vector3(3, 0, 3);
+        [SerializeField] private Vector3 firstPoint = new Vector3(-3, 0, -2);
+        [SerializeField] private Vector3 secondPoint = new Vector3(3, 0, 2);
         private string message = "Ready";
 
         private void Awake()
         {
             if (system == null) system = GetComponent<CharacterSystem>();
             if (system != null) system.StepFinished += OnStepFinished;
+        }
+
+        private void Start()
+        {
+            if (system == null) return;
+            system.TryCreate(new CharacterSpawn
+            {
+                modelId = "Female", objectId = "Original",
+                position = new Vector3(-4, 0, 2), visible = true
+            }, out _, out _);
         }
 
         private void OnDestroy()
@@ -24,7 +33,7 @@ namespace GoodHouse.Characters
 
         private void OnGUI()
         {
-            GUILayout.BeginArea(new Rect(12, 12, 315, 250), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(12, 12, 340, 250), GUI.skin.box);
             GUILayout.Label("Good House - Character System");
             GUILayout.Label(message);
             if (GUILayout.Button("Load example script")) LoadExample();
@@ -39,13 +48,20 @@ namespace GoodHouse.Characters
         private void LoadExample()
         {
             var demo = new CharacterScript();
-            demo.initialCharacters.Add(new CharacterSpawn { modelId = modelId, objectId = "Steve", position = firstPoint, visible = true });
+            demo.initialCharacters.Add(new CharacterSpawn { modelId = "Male", objectId = "Steve", position = firstPoint, visible = true });
+            demo.initialCharacters.Add(new CharacterSpawn { modelId = "Female", objectId = "Alice", position = secondPoint, visible = true });
             var step1 = new CharacterStep { index = 1 };
             step1.commands.Add(new CharacterCommand { objectId = "Steve", operation = CharacterOperation.Move, vector = secondPoint });
+            step1.commands.Add(new CharacterCommand { objectId = "Alice", operation = CharacterOperation.Move, vector = firstPoint, run = true });
             var step2 = new CharacterStep { index = 2 };
-            step2.commands.Add(new CharacterCommand { objectId = "Steve", operation = CharacterOperation.Face, vector = new Vector3(0, 90, 0) });
+            step2.commands.Add(new CharacterCommand { objectId = "Steve", operation = CharacterOperation.PlayAnimation, animationId = "PresentationRight_PointCandidate" });
+            step2.commands.Add(new CharacterCommand { objectId = "Alice", operation = CharacterOperation.PlayAnimation, animationId = "PresentationLeft_PointCandidate" });
+            var step3 = new CharacterStep { index = 3 };
+            step3.commands.Add(new CharacterCommand { objectId = "Steve", operation = CharacterOperation.Face, vector = new Vector3(0, 90, 0) });
+            step3.commands.Add(new CharacterCommand { objectId = "Alice", operation = CharacterOperation.SetVisible, visible = false });
             demo.steps.Add(step1);
             demo.steps.Add(step2);
+            demo.steps.Add(step3);
             message = system.LoadScript(demo, out var error) ? "Example loaded" : error;
         }
 

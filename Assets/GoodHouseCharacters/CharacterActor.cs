@@ -66,6 +66,7 @@ namespace GoodHouse.Characters
             CancelAction();
             agent.speed = run ? model.runSpeed : model.walkSpeed;
             if (!agent.SetPath(path)) return false;
+            if (animator != null) animator.speed = run ? Mathf.Max(1f, model.runSpeed / Mathf.Max(0.1f, model.walkSpeed)) : 1f;
             locomotionState = run && HasState(model.runState) ? model.runState : model.walkState;
             completion = onComplete;
             currentAction = StartCoroutine(WaitForArrival(++actionVersion));
@@ -80,6 +81,7 @@ namespace GoodHouse.Characters
             // Animation clips control the pose only. Root motion is disabled, and the
             // previous locomotion state is restored on completion or interruption.
             completion = onComplete;
+            animator.speed = 1f;
             PlayState(action.stateName);
             currentAction = StartCoroutine(WaitForAnimation(++actionVersion, action.duration));
             return true;
@@ -98,6 +100,7 @@ namespace GoodHouse.Characters
             currentAction = null;
             if (agent != null && agent.isOnNavMesh) agent.ResetPath();
             locomotionState = model != null ? model.idleState : null;
+            if (animator != null) animator.speed = 1f;
             PlayState(locomotionState);
             var callback = completion;
             completion = null;
@@ -145,6 +148,7 @@ namespace GoodHouse.Characters
             currentAction = null;
             if (agent.isOnNavMesh) agent.ResetPath();
             locomotionState = model.idleState;
+            if (animator != null) animator.speed = 1f;
             PlayState(locomotionState);
             var callback = completion;
             completion = null;

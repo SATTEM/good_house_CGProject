@@ -54,7 +54,8 @@ namespace GoodHouse.Characters
         public bool TryCreate(CharacterSpawn spawn, out CharacterActor actor, out string error)
         {
             actor = null;
-            if (catalog == null || !catalog.Validate(out error)) return false;
+            if (catalog == null) { error = "Character catalog is not assigned."; return false; }
+            if (!catalog.Validate(out error)) return false;
             if (spawn == null || string.IsNullOrWhiteSpace(spawn.objectId) || actors.ContainsKey(spawn.objectId))
             {
                 error = "Empty or duplicate object ID.";
@@ -234,7 +235,8 @@ namespace GoodHouse.Characters
 
         private bool ValidateSpawns(IList<CharacterSpawn> spawns, bool ignoreCurrentActors, out string error)
         {
-            if (catalog == null || !catalog.Validate(out error)) return false;
+            if (catalog == null) { error = "Character catalog is not assigned."; return false; }
+            if (!catalog.Validate(out error)) return false;
             var ids = new HashSet<string>();
             foreach (var spawn in spawns)
             {

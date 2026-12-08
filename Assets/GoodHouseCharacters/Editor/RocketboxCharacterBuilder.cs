@@ -109,6 +109,8 @@ namespace GoodHouse.Characters.Editor
             camera.transform.LookAt(Vector3.zero);
             new GameObject("Sun").AddComponent<Light>().type = LightType.Directional;
 
+            new GameObject("Main System").AddComponent<MainSystem>();
+
             var manager = new GameObject("Character System");
             var system = manager.AddComponent<CharacterSystem>();
             var serialized = new SerializedObject(system);

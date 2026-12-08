@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 让主系统在场景切换时不会被销毁，并且在所有脚本的 Awake() 之前执行
+// 在其他脚本的 Awake() 之前初始化主系统
 [DefaultExecutionOrder(-100)]
 
 public class MainSystem : MonoBehaviour
@@ -43,7 +43,9 @@ public class MainSystem : MonoBehaviour
     // 注销子系统
     public void UnregisterSubSystem(ISubSystem subSystem)
     {
-        if (subSystem != null && _subSystems.ContainsKey(subSystem.SystemType))
+        if (subSystem != null &&
+            _subSystems.TryGetValue(subSystem.SystemType, out ISubSystem registeredSystem) &&
+            registeredSystem == subSystem)
         {
             _subSystems.Remove(subSystem.SystemType);
         }

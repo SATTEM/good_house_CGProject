@@ -14,6 +14,7 @@ public class VFXSystem : MonoBehaviour, ISubSystem
     private Dictionary<VFXID, Queue<VFXObject>> _pool = new Dictionary<VFXID, Queue<VFXObject>>();
     private List<VFXObject> _activeVFX = new List<VFXObject>();
     private Dictionary<VFXObject, VFXRecord> _recordMap = new Dictionary<VFXObject, VFXRecord>();
+    private bool _registered;
 
 
     private void Awake() 
@@ -25,8 +26,19 @@ public class VFXSystem : MonoBehaviour, ISubSystem
 
     private void Start()
     {
-        if (MainSystem.Instance != null) MainSystem.Instance.RegisterSubSystem(this);
+        if (MainSystem.Instance != null)
+        {
+            MainSystem.Instance.RegisterSubSystem(this);
+            _registered = MainSystem.Instance.GetSubSystem<VFXSystem>(SubSystemType.VFX) == this;
+        }
         BuildPrefabDictionary();
+    }
+
+    private void OnDestroy()
+    {
+        if (_registered && MainSystem.Instance != null)
+            MainSystem.Instance.UnregisterSubSystem(this);
+        if (Instance == this) Instance = null;
     }
 
 

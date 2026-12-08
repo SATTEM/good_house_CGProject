@@ -16,12 +16,12 @@ public class InteractSystem : MonoBehaviour, ISubSystem
 
     private void Awake()
     {
-        if (Instance != null && Instance != this) { Destroy(transform.root.gameObject); return; }
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        DontDestroyOnLoad(transform.root.gameObject);
 
         Initialize();
-        MainSystem.Instance.RegisterSubSystem(this); // 注册到主系统
+        if (MainSystem.Instance != null)
+            MainSystem.Instance.RegisterSubSystem(this);
     }
 
     private void Start()
@@ -50,9 +50,10 @@ public class InteractSystem : MonoBehaviour, ISubSystem
 
     private void OnDestroy()
     {
-        // OnDestroy 里只保留注销主系统的逻辑，不要操作场景物体了
         if (MainSystem.Instance != null)
             MainSystem.Instance.UnregisterSubSystem(this);
+        if (Instance == this)
+            Instance = null;
     }
 
     // 自动扫描场景中的所有可交互物体

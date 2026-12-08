@@ -8,9 +8,37 @@ namespace GoodHouse.Characters
     [RequireComponent(typeof(NavMeshAgent))]
     public sealed class CharacterActor : MonoBehaviour
     {
+        internal enum ActionKind { None, Move, Animation }
+
+        internal struct BonePose
+        {
+            public Transform bone;
+            public Vector3 position;
+            public Quaternion rotation;
+            public Vector3 scale;
+        }
+
+        public sealed class State
+        {
+            internal Vector3 position;
+            internal Quaternion rotation;
+            internal bool visible;
+            internal BonePose[] pose;
+            internal int animatorHash;
+            internal float animatorTime;
+            internal float animatorSpeed;
+            internal ActionKind kind;
+            internal Vector3 destination;
+            internal bool run;
+            internal string animationId;
+            internal float animationRemaining;
+            internal Action<bool> callback;
+            internal State beforeAnimation;
+        }
+
         public string ObjectId { get; private set; }
         public string ModelId { get; private set; }
-        public bool IsBusy { get { return currentAction != null; } }
+        public bool IsBusy { get { return kind != ActionKind.None; } }
         public bool IsVisible { get; private set; }
 
         private CharacterCatalog.Model model;
@@ -20,9 +48,15 @@ namespace GoodHouse.Characters
         private Renderer[] renderers;
         private Coroutine currentAction;
         private Action<bool> completion;
+        private ActionKind kind;
         private int actionVersion;
         private string locomotionState;
-        private Collider[] doorHits = new Collider[12];
+        private string animationId;
+        private float animationRemaining;
+        private State beforeAnimation;
+        private Vector3 destination;
+        private bool run;
+        private readonly Collider[] doorHits = new Collider[64];
 
         public void Initialize(string objectId, CharacterCatalog.Model definition, Vector3 position, Quaternion rotation, bool visible)
         {
@@ -32,13 +66,10 @@ namespace GoodHouse.Characters
             transform.SetPositionAndRotation(position, rotation);
             agent = GetComponent<NavMeshAgent>();
             animator = GetComponentInChildren<Animator>();
-            if (animator != null && animator.isHuman)
-                head = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
             if (head == null)
-            {
                 foreach (var bone in GetComponentsInChildren<Transform>(true))
                     if (bone.name == "Bip01 Head") { head = bone; break; }
-            }
             renderers = GetComponentsInChildren<Renderer>(true);
             agent.speed = model.walkSpeed;
             agent.updateRotation = true;
@@ -66,8 +97,6 @@ namespace GoodHouse.Characters
                    animator.HasState(0, Animator.StringToHash(action.stateName));
         }
 
-        // World-space head pose for the camera subsystem. Returns false when
-        // the configured model has no discoverable head bone.
         public bool TryGetHeadPose(out Vector3 position, out Quaternion rotation)
         {
             position = head != null ? head.position : Vector3.zero;
@@ -75,32 +104,23 @@ namespace GoodHouse.Characters
             return head != null;
         }
 
-        public bool TryMoveTo(Vector3 destination, bool run, Action<bool> onComplete = null)
+        // Returns true when the move was accepted; completion reports whether a
+        // complete path was found and reached after doors had time to open.
+        public bool TryMoveTo(Vector3 target, bool shouldRun, Action<bool> onComplete = null)
         {
             if (!agent.isOnNavMesh) return false;
-            var path = new NavMeshPath();
-            if (!agent.CalculatePath(destination, path) || path.status != NavMeshPathStatus.PathComplete) return false;
             CancelAction();
-            agent.speed = run ? model.runSpeed : model.walkSpeed;
-            if (!agent.SetPath(path)) return false;
-            if (animator != null) animator.speed = run ? Mathf.Max(1f, model.runSpeed / Mathf.Max(0.1f, model.walkSpeed)) : 1f;
-            locomotionState = run && HasState(model.runState) ? model.runState : model.walkState;
-            completion = onComplete;
-            currentAction = StartCoroutine(WaitForArrival(++actionVersion));
+            StartMove(target, shouldRun, onComplete);
             return true;
         }
 
-        public bool TryPlayAnimation(string animationId, Action<bool> onComplete = null)
+        public bool TryPlayAnimation(string id, Action<bool> onComplete = null)
         {
-            if (!SupportsAnimation(animationId)) return false;
-            var action = model.FindAnimation(animationId);
-            CancelAction();
-            // Animation clips control the pose only. Root motion is disabled, and the
-            // previous locomotion state is restored on completion or interruption.
-            completion = onComplete;
-            animator.speed = 1f;
-            PlayState(action.stateName);
-            currentAction = StartCoroutine(WaitForAnimation(++actionVersion, action.duration));
+            if (!SupportsAnimation(id)) return false;
+            if (kind == ActionKind.Animation) FinishAnimation(false);
+            var prior = CaptureState();
+            PauseWithoutCallback();
+            StartAnimation(id, model.FindAnimation(id).duration, prior, onComplete, 0f);
             return true;
         }
 
@@ -112,75 +132,188 @@ namespace GoodHouse.Characters
 
         public void CancelAction()
         {
-            ++actionVersion;
-            if (currentAction != null) StopCoroutine(currentAction);
-            currentAction = null;
-            if (agent != null && agent.isOnNavMesh) agent.ResetPath();
-            locomotionState = model != null ? model.idleState : null;
-            if (animator != null) animator.speed = 1f;
-            PlayState(locomotionState);
-            var callback = completion;
-            completion = null;
-            if (callback != null) callback(false);
+            if (kind == ActionKind.Animation) FinishAnimation(false);
+            if (kind == ActionKind.Move) FinishMove(false);
         }
 
-        private IEnumerator WaitForArrival(int version)
+        // Script mode pauses actions without reporting failure to their callers.
+        public State PauseForScript()
         {
-            // SetPath may not report hasPath until the next NavMesh update.
+            var state = CaptureState();
+            PauseWithoutCallback();
+            return state;
+        }
+
+        public void RestoreAfterScript(State state)
+        {
+            if (state == null) return;
+            PauseWithoutCallback();
+            RestoreState(state);
+        }
+
+        private void StartMove(Vector3 target, bool shouldRun, Action<bool> callback)
+        {
+            destination = target;
+            run = shouldRun;
+            completion = callback;
+            kind = ActionKind.Move;
+            agent.speed = shouldRun ? model.runSpeed : model.walkSpeed;
+            locomotionState = shouldRun && HasState(model.runState) ? model.runState : model.walkState;
+            if (animator != null) animator.speed = shouldRun ? Mathf.Max(1f, model.runSpeed / Mathf.Max(0.1f, model.walkSpeed)) : 1f;
+            int version = ++actionVersion;
+            currentAction = StartCoroutine(MoveRoutine(version));
+        }
+
+        private IEnumerator MoveRoutine(int version)
+        {
             yield return null;
+            var path = new NavMeshPath();
             float elapsed = 0f;
+            while (version == actionVersion)
+            {
+                if (agent.CalculatePath(destination, path) && path.status == NavMeshPathStatus.PathComplete && agent.SetPath(path)) break;
+                OpenDoorsAlongRoute(destination);
+                elapsed += Time.deltaTime;
+                if (elapsed > 3f) { FinishMove(false); yield break; }
+                yield return null;
+            }
+            elapsed = 0f;
             while (version == actionVersion)
             {
                 elapsed += Time.deltaTime;
                 if (!agent.pathPending && agent.pathStatus == NavMeshPathStatus.PathComplete &&
                     agent.remainingDistance <= agent.stoppingDistance + 0.05f && agent.velocity.sqrMagnitude < 0.01f)
-                {
-                    Finish(true);
-                    yield break;
-                }
+                { FinishMove(true); yield break; }
                 if ((!agent.pathPending && agent.pathStatus == NavMeshPathStatus.PathInvalid) || elapsed > 60f)
-                {
-                    Finish(false);
-                    yield break;
-                }
+                { FinishMove(false); yield break; }
                 OpenNearbyDoors();
                 PlayState(agent.velocity.magnitude > 0.05f ? locomotionState : model.idleState);
                 yield return null;
             }
         }
 
-        private IEnumerator WaitForAnimation(int version, float duration)
+        private void StartAnimation(string id, float remaining, State prior, Action<bool> callback, float normalizedTime)
         {
-            float elapsed = 0f;
-            while (version == actionVersion && elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                yield return null;
-            }
-            if (version == actionVersion) Finish(true);
+            animationId = id;
+            animationRemaining = remaining;
+            beforeAnimation = prior;
+            completion = callback;
+            kind = ActionKind.Animation;
+            animator.speed = 1f;
+            animator.Play(model.FindAnimation(id).stateName, 0, normalizedTime);
+            int version = ++actionVersion;
+            currentAction = StartCoroutine(AnimationRoutine(version));
         }
 
-        private void Finish(bool succeeded)
+        private IEnumerator AnimationRoutine(int version)
         {
-            currentAction = null;
-            if (agent.isOnNavMesh) agent.ResetPath();
+            while (version == actionVersion && animationRemaining > 0f)
+            {
+                animationRemaining -= Time.deltaTime;
+                yield return null;
+            }
+            if (version == actionVersion) FinishAnimation(true);
+        }
+
+        private void FinishAnimation(bool success)
+        {
+            var callback = completion;
+            var prior = beforeAnimation;
+            PauseWithoutCallback();
+            RestoreState(prior);
+            if (callback != null) callback(success);
+        }
+
+        private void FinishMove(bool success)
+        {
+            var callback = completion;
+            PauseWithoutCallback();
             locomotionState = model.idleState;
             if (animator != null) animator.speed = 1f;
             PlayState(locomotionState);
-            var callback = completion;
+            if (callback != null) callback(success);
+        }
+
+        private void PauseWithoutCallback()
+        {
+            ++actionVersion;
+            if (currentAction != null) StopCoroutine(currentAction);
+            currentAction = null;
+            if (agent != null && agent.isOnNavMesh) agent.ResetPath();
+            kind = ActionKind.None;
             completion = null;
-            if (callback != null) callback(succeeded);
+            beforeAnimation = null;
+        }
+
+        private State CaptureState()
+        {
+            var state = new State
+            {
+                position = transform.position, rotation = transform.rotation,
+                visible = IsVisible, kind = kind, destination = destination,
+                run = run, animationId = animationId, animationRemaining = animationRemaining,
+                callback = completion, beforeAnimation = beforeAnimation,
+                animatorSpeed = animator != null ? animator.speed : 1f
+            };
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                var info = animator.GetCurrentAnimatorStateInfo(0);
+                state.animatorHash = info.fullPathHash;
+                state.animatorTime = info.normalizedTime;
+            }
+            var bones = GetComponentsInChildren<Transform>(true);
+            state.pose = new BonePose[bones.Length];
+            for (int i = 0; i < bones.Length; ++i)
+                state.pose[i] = new BonePose { bone = bones[i], position = bones[i].localPosition,
+                    rotation = bones[i].localRotation, scale = bones[i].localScale };
+            return state;
+        }
+
+        private void RestoreState(State state)
+        {
+            if (state == null) return;
+            if (agent != null && agent.isOnNavMesh) agent.Warp(state.position);
+            transform.SetPositionAndRotation(state.position, state.rotation);
+            SetVisible(state.visible);
+            if (animator != null && animator.runtimeAnimatorController != null)
+            {
+                animator.speed = state.animatorSpeed;
+                if (state.animatorHash != 0) animator.Play(state.animatorHash, 0, state.animatorTime);
+                else PlayState(model.idleState);
+                animator.Update(0f);
+            }
+            if (state.pose != null)
+                foreach (var bone in state.pose)
+                    if (bone.bone != null && bone.bone != transform)
+                    {
+                        bone.bone.localPosition = bone.position;
+                        bone.bone.localRotation = bone.rotation;
+                        bone.bone.localScale = bone.scale;
+                    }
+            transform.SetPositionAndRotation(state.position, state.rotation);
+            if (state.kind == ActionKind.Move && agent != null && agent.isOnNavMesh)
+                StartMove(state.destination, state.run, state.callback);
+            else if (state.kind == ActionKind.Animation && SupportsAnimation(state.animationId))
+                StartAnimation(state.animationId, state.animationRemaining, state.beforeAnimation,
+                    state.callback, state.animatorTime);
         }
 
         private void OpenNearbyDoors()
         {
-            int count = Physics.OverlapSphereNonAlloc(transform.position, 1.2f, doorHits);
+            OpenDoors(Physics.OverlapSphereNonAlloc(transform.position, 1.2f, doorHits, -1, QueryTriggerInteraction.Collide));
+        }
+
+        private void OpenDoorsAlongRoute(Vector3 target)
+        {
+            OpenDoors(Physics.OverlapCapsuleNonAlloc(transform.position + Vector3.up, target + Vector3.up,
+                1.2f, doorHits, -1, QueryTriggerInteraction.Collide));
+        }
+
+        private void OpenDoors(int count)
+        {
             for (int i = 0; i < count; ++i)
-            {
-                var behaviours = doorHits[i].GetComponents<MonoBehaviour>();
-                foreach (var behaviour in behaviours)
+                foreach (var behaviour in doorHits[i].GetComponents<MonoBehaviour>())
                     if (behaviour is ICharacterDoor door) door.OpenForCharacter(this);
-            }
         }
 
         private bool HasState(string state)
@@ -198,7 +331,7 @@ namespace GoodHouse.Characters
 
         private void OnDestroy()
         {
-            if (currentAction != null) CancelAction();
+            if (kind != ActionKind.None) PauseWithoutCallback();
         }
     }
 }

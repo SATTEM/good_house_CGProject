@@ -31,6 +31,7 @@ namespace GoodHouse.Characters
         {
             public string id;
             public string stateName;
+            public AnimationClip clip;
             [Min(0.01f)] public float duration = 1f;
         }
 
@@ -46,7 +47,9 @@ namespace GoodHouse.Characters
             var ids = new HashSet<string>();
             foreach (var model in models)
             {
-                if (model == null || string.IsNullOrWhiteSpace(model.modelId) || !ids.Add(model.modelId) || model.prefab == null)
+                if (model == null || string.IsNullOrWhiteSpace(model.modelId) || !ids.Add(model.modelId) ||
+                    model.prefab == null || model.animatorController == null || model.animations == null ||
+                    model.walkSpeed <= 0f || model.runSpeed <= 0f)
                 {
                     error = "Catalog contains an empty, duplicate, or unassigned model ID.";
                     return false;
@@ -57,6 +60,12 @@ namespace GoodHouse.Characters
                     if (action == null || string.IsNullOrWhiteSpace(action.id) || string.IsNullOrWhiteSpace(action.stateName) || !actions.Add(action.id))
                     {
                         error = "Invalid animation action in model " + model.modelId;
+                        return false;
+                    }
+                    if (model.animatorController == null || action.clip == null ||
+                        Array.IndexOf(model.animatorController.animationClips, action.clip) < 0)
+                    {
+                        error = "Animation " + action.id + " is not included in the controller for " + model.modelId;
                         return false;
                     }
                 }

@@ -38,6 +38,9 @@ namespace GoodHouse.Characters.Editor
             EditorUtility.SetDirty(catalog);
             BuildScene(catalog);
             AssetDatabase.SaveAssets();
+            if (!catalog.Validate(out var error) ||
+                AssetDatabase.LoadAssetAtPath<SceneAsset>(Scenes + "/RocketboxDemo.unity") == null)
+                throw new InvalidOperationException("Rocketbox demo validation failed: " + error);
             Debug.Log("Rocketbox character demo ready: " + Scenes + "/RocketboxDemo.unity");
         }
 
@@ -65,7 +68,7 @@ namespace GoodHouse.Characters.Editor
                 state.motion = clip;
                 if (name == "Idle") controller.layers[0].stateMachine.defaultState = state;
                 if (name != "Idle" && name != "Walk")
-                    actions.Add(new CharacterCatalog.AnimationAction { id = name, stateName = name, duration = clip.length });
+                    actions.Add(new CharacterCatalog.AnimationAction { id = name, stateName = name, clip = clip, duration = clip.length });
             }
 
             var root = new GameObject(id + " Character");
@@ -90,7 +93,7 @@ namespace GoodHouse.Characters.Editor
 
         private static void BindMaterials(GameObject model, string prefix)
         {
-            int bound = 0;
+            var bound = new HashSet<string>();
             foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
             {
                 var slots = renderer.sharedMaterials;
@@ -104,13 +107,14 @@ namespace GoodHouse.Characters.Editor
                         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
                         if (material == null) throw new InvalidOperationException("Missing material: " + path);
                         slots[i] = material;
-                        bound++;
+                        bound.Add(part);
                         break;
                     }
                 }
                 renderer.sharedMaterials = slots;
             }
-            if (bound == 0) throw new InvalidOperationException("No Rocketbox material slots matched " + prefix);
+            if (!bound.SetEquals(new[] { "body", "head", "opacity" }))
+                throw new InvalidOperationException("Missing body/head/opacity material slots for " + prefix);
         }
 
         private static void BuildScene(CharacterCatalog catalog)
@@ -127,6 +131,10 @@ namespace GoodHouse.Characters.Editor
             door.transform.position = new Vector3(0, 1, 0);
             door.transform.localScale = new Vector3(1.2f, 2f, 0.08f);
             door.GetComponent<Collider>().isTrigger = true;
+            var doorObstacle = door.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            doorObstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+            doorObstacle.size = Vector3.one;
+            doorObstacle.carving = true;
             door.AddComponent<CharacterSwingDoor>();
 
             var camera = new GameObject("Main Camera").AddComponent<Camera>();

@@ -59,7 +59,8 @@ namespace GoodHouse.Characters.Editor
                     idleState = "Idle", walkState = "Walk", runState = "Run",
                     animations = new List<CharacterCatalog.AnimationAction>
                     {
-                        new CharacterCatalog.AnimationAction { id = "Wave", stateName = "Wave", duration = 1f }
+                        new CharacterCatalog.AnimationAction { id = "Wave", stateName = "Wave",
+                            clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(Generated + "/Wave.anim"), duration = 1f }
                     }
                 }
             };

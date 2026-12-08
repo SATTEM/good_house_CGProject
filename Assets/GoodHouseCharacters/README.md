@@ -21,18 +21,18 @@
 | `steps` | `[index, commands]` | 严格递增的时间步 |
 | `commands` | `[objectId, operation, vector, animationId, visible, run]` | 每个角色每步最多一个操作 |
 
-`Move` 将 `vector` 当目标点；`Face` 将其当欧拉角；`PlayAnimation` 使用 `animationId`；`SetVisible` 使用 `visible`。`LoadScript` 仅保存和校验数据，不执行。`InitAsScript` 隐藏并暂存现有角色，再按初始化表生成演示角色。每次 `PerformScript` 排队一个时间步，同一步的不同角色并行，全部完成后触发 `StepFinished(index, success)`。`ExitScript` 删除演示角色并恢复原角色实例、位置、旋转和可见性；进入演示模式时原角色的在途动作会取消。
+`Move` 将 `vector` 当目标点；`Face` 将其当欧拉角；`PlayAnimation` 使用 `animationId`；`SetVisible` 使用 `visible`。`LoadScript` 仅保存和校验数据，不执行。`InitAsScript` 暂停并保存现有角色的位置、骨骼姿态、Animator 状态、可见性和在途动作，再按初始化表生成演示角色，并在创建后核查 Animator 状态。每次 `PerformScript` 排队一个时间步，同一步的不同角色并行，全部完成后触发 `StepFinished(index, success)`。`ExitScript` 删除演示角色并恢复原角色及在途动作；移动路径会从保存的位置重新计算。
 
 系统实现仓库的 `ISubSystem`，注册为 `SubSystemType.Character`。调用 `MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character)` 可获取实例；主系统统一重置时会退出演示模式。
 
 ## 动画、寻路与门
 
-素材提供 `Idle`、`Walk`、`SitIdle`、`SitDown`、`StandUp` 和左右 `Presentation...PointCandidate`。后两者是演示手势，**不是已确认的精确食指指向动画**，目录中保留 `PointCandidate` 名称。`Run` 使用加速的 `Walk` 动画。手动动画以协程运行，新的动作会中断旧动作；禁用根运动，并在结束或中断时恢复 Idle 姿态。若目录或 Animator 不包含指定动画，调用会失败。
+素材提供 `Idle`、`Walk`、`SitIdle`、`SitDown`、`StandUp` 和左右 `Presentation...PointCandidate`。后两者是演示手势，**不是已确认的精确食指指向动画**，目录中保留 `PointCandidate` 名称。`Run` 使用加速的 `Walk` 动画。手动动画以协程运行，新的动画会中断旧动画；开始前保存位置、朝向、骨骼姿态、Animator 状态和在途移动，结束或中断后恢复并继续原移动。若目录或 Animator 不包含指定动画，调用会失败。
 
-寻路使用 `NavMeshAgent`。场景需要从起点到终点的可通行 NavMesh。角色接近带 `ICharacterDoor` 的碰撞体时调用 `OpenForCharacter`；演示场景的 `CharacterSwingDoor` 会自动旋转开门。正式场景若关闭的门在 NavMesh 上切断路径，需为门洞提供可通行路径或链接。
+寻路使用 `NavMeshAgent`。若首次路径不通，角色会扫描前往目标的路线、请求 `ICharacterDoor` 开门，并在三秒内重算路径。演示门使用可雕刻的 `NavMeshObstacle`，收到开门请求后移除阻挡并旋转。正式场景仍需提供可更新的 NavMesh、门洞或 NavMesh 链接；静态烘焙进地面的封闭墙不会因门旋转自动变为可通行。
 
 ## 素材来源与验证
 
 人物及动画来自 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)，按 MIT 许可分发，见 `Assets/Arts/Characters/License/LICENSE.md`。导入设置位于 `Assets/Arts/Characters/Editor/RocketboxAssetSetup.cs`。六个 `.mat` 使用 URP Lit 的 Specular 工作流，body/head 绑定 BaseColor、Normal、SpecularGloss，opacity 使用 Alpha Clipping。两名人物约 7440/8732 个三角面，均有 80 个 LimbNode 骨骼；素材清单和源文件在相邻的 `大作业2/人物模型素材包`。
 
-源码已使用本机 Unity 6 随附程序集完成 C# 编译检查。当前执行环境缺少有效 Unity Editor 许可证，未能实际运行菜单生成器和 Play 模式；在 Unity 2022 项目中首次打开时仍需检查 FBX 导入后的外观、骨骼映射、足底位置和动画播放。
+源码已使用本机 Unity 6 随附程序集完成 C# 编译检查。当前执行环境缺少有效 Unity Editor 许可证，未能实际运行菜单生成器和 Play 模式；在 Unity 2022 项目中首次打开时仍需检查 FBX 导入后的外观、骨骼映射、足底位置、动画播放与状态恢复。

@@ -1,55 +1,38 @@
 # Good House 角色系统
 
-适配仓库的 Unity 2022.3.62f3c1。命名空间为 `GoodHouse.Characters`。将本目录放在 `Assets/GoodHouseCharacters` 下使用。系统不依赖第三方插件，寻路使用 Unity 内置 `NavMeshAgent`。
+角色系统代码位于 `Assets/GoodHouseCharacters`；独立人物素材目录位于 `Assets/Arts/Characters`，其中包含两名 Microsoft Rocketbox 人物、男女各七个 FBX 动画、贴图、六个 URP `.mat` 材质及 MIT 许可。适配 Unity 2022.3.62f3c1。本地交付中两部分分别位于 `GoodHouseCharacters` 和 `Assets/Arts/Characters`。
 
-本模块实现仓库现有的 `ISubSystem`，向 `MainSystem` 注册为 `SubSystemType.Character`。主系统的 `ResetAllSubSystems` 会调用 `ExitScript` 恢复演示前角色；状态切换本身不自动开始演示。可通过 `MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character)` 获取它。
+## 打开演示
 
-## 快速运行
+1. 使用项目指定的 Unity 版本打开工程，等待素材导入。
+2. 执行菜单 **Good House → Characters → Build Rocketbox Demo**。工具读取 `Assets/Arts/Characters/Materials` 中的 `.mat`，将其绑定到模型的 body、head、opacity 材质槽，生成 `RocketboxGenerated/Male.prefab`、`Female.prefab`、对应 Animator Controller 和 `RocketboxCatalog.asset`，并保存 `Scenes/RocketboxDemo.unity`。
+3. 打开演示场景，点击 Play。场景运行时从地面网格生成演示用 NavMesh；正式场景应使用自身烘焙的 NavMesh。
+4. 左上角依次点击 **Load example script**、**Enter script mode**、**Next time step**。第一次时间步让男女角色相向移动，第二次播放左右演示手势，第三次改变朝向和可见性。快速连续点击会排队。点击 **Exit and restore** 恢复演示前的原角色。
 
-1. 在 Unity 中执行 **Good House → Characters → Create Demo Assets**，生成 `Demo` 模型目录、预制体和带 `Idle/Walk/Run/Wave` 的 Animator Controller。该模型是胶囊体，只用于验证接口。
-2. 在有地面和已烘焙 NavMesh 的场景中创建空对象，挂载 `CharacterSystem` 与 `CharacterDemo`。将生成的 `DemoCatalog` 拖到 `CharacterSystem.Catalog`。
-3. Play 后依次按 **Load example script → Enter script mode → Next time step**。第二次按 **Next time step** 会让角色转向。可在前一步还未完成时连续按按钮：后续步骤会排队，待当前步骤结束才执行。按 **Exit and restore** 恢复演示前的角色对象。
-4. 如果 `Move` 返回失败，检查起点与终点都在可连通的 NavMesh 上。地面和门所在区域需要先烘焙；`NavMeshAgent` 无法穿过完全封闭的静态门。
+## 接口与数据格式
 
-## 模型目录与对象 ID
+`CharacterCatalog` 将静态模型 ID `Male`、`Female` 映射到预制体、Animator、移动速度和支持的动画 ID。`CharacterSystem.TryCreate(CharacterSpawn, out actor, out error)` 以模型 ID 创建角色，并以独立的对象 ID 注册；`TryRemove(objectId)` 取消操作并销毁对象。`TryCreateBatch` 在批量创建前检查未知模型和重复对象 ID。`CharacterActor` 提供 `SetVisible`、`TryMoveTo`、`TryPlayAnimation`、`Face`、`CancelAction` 和 `TryGetHeadPose(out position, out rotation)`。头部接口返回世界坐标系下的头骨位置与朝向；Generic Rocketbox 模型使用 `Bip01 Head` 骨骼。
 
-`CharacterCatalog` 是静态模型 ID 表。每个 `Model` 绑定一个预制体、可选 Animator Controller、移动速度、状态名，以及可手动播放的动画 ID 列表。模型 ID 如 `Demo` 可被多个角色对象共享；对象 ID 如 `Steve` 在当前系统中唯一。重复对象 ID 和未知模型 ID 会被拒绝。
+`CharacterScript` 包含：
 
-```csharp
-var spawn = new CharacterSpawn {
-    modelId = "Demo", objectId = "Steve",
-    position = new Vector3(2, 0, 2),
-    eulerAngles = Vector3.zero, visible = true
-};
-system.TryCreate(spawn, out var actor, out var error);
-actor.SetVisible(false);
-actor.TryMoveTo(new Vector3(4, 0, 4), false, ok => Debug.Log(ok));
-actor.TryPlayAnimation("Wave", ok => Debug.Log(ok));
-system.TryRemove("Steve");
-```
+| 字段 | 格式 | 用途 |
+| --- | --- | --- |
+| `initialCharacters` | `[modelId, objectId, position, eulerAngles, visible]` | 演示开始时的角色表；对象 ID 不得重复 |
+| `steps` | `[index, commands]` | 严格递增的时间步 |
+| `commands` | `[objectId, operation, vector, animationId, visible, run]` | 每个角色每步最多一个操作 |
 
-`TryCreateBatch` 会先校验整张初始化表。同表重复 ID 不会产生任何对象。`TryRemove` 会取消协程、停止导航并销毁角色对象。手动播放动画使用 Animator 协程，不阻塞主线程；新动画会中断旧动画。根运动被禁用，动作结束或中断后恢复 `Idle` 姿态，角色位置和旋转不因动画改变。`TryPlayAnimation` 还会检查 Animator 是否真的包含对应状态。
+`Move` 将 `vector` 当目标点；`Face` 将其当欧拉角；`PlayAnimation` 使用 `animationId`；`SetVisible` 使用 `visible`。`LoadScript` 仅保存和校验数据，不执行。`InitAsScript` 暂停并保存现有角色的位置、骨骼姿态、Animator 状态、可见性和在途动作，再按初始化表生成演示角色，并在创建后核查 Animator 状态。每次 `PerformScript` 排队一个时间步，同一步的不同角色并行，全部完成后触发 `StepFinished(index, success)`。`ExitScript` 删除演示角色并恢复原角色及在途动作；移动路径会从保存的位置重新计算。
 
-## 脚本数据结构（实现时设计）
+系统实现仓库的 `ISubSystem`，注册为 `SubSystemType.Character`。调用 `MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character)` 可获取实例；主系统统一重置时会退出演示模式。
 
-`CharacterScript` 有两张表：
+## 动画、寻路与门
 
-- `initialCharacters: List<CharacterSpawn>`：每项为 `[modelId, objectId, position, eulerAngles, visible]`。
-- `steps: List<CharacterStep>`：每项为 `[index, commands]`，时间步 `index` 必须严格递增。
-- `CharacterCommand` 为 `[objectId, operation, vector, animationId, visible, run]`。`Move` 使用 `vector` 作为目标点并可用 `run` 选择速度；`Face` 使用 `vector` 作为欧拉角；`PlayAnimation` 使用 `animationId`；`SetVisible` 使用 `visible`。
+素材提供 `Idle`、`Walk`、`SitIdle`、`SitDown`、`StandUp` 和左右 `Presentation...PointCandidate`。后两者是演示手势，**不是已确认的精确食指指向动画**，目录中保留 `PointCandidate` 名称。`Run` 使用加速的 `Walk` 动画。手动动画以协程运行，新的动画会中断旧动画；开始前保存位置、朝向、骨骼姿态、Animator 状态和在途移动，结束或中断后恢复并继续原移动。若目录或 Animator 不包含指定动画，调用会失败。
 
-同一步中每个对象 ID 最多出现一次。`LoadScript` 只保存并校验数据，不执行动作；它检查模型、对象、操作和动画 ID。调用 `InitAsScript` 后，当前角色对象暂存并隐藏，按初始化表创建演示角色。每次 `PerformScript` 提交一个时间步，内部队列串行执行；同一步的不同角色并行执行，待全部完成后发出 `StepFinished(index, success)`。`ExitScript` 删除演示对象并恢复原对象实例、位置、旋转和可见性。进入演示模式时，原对象正在执行的导航或动画会被取消。
+寻路使用 `NavMeshAgent`。若首次路径不通，角色会扫描前往目标的路线、请求 `ICharacterDoor` 开门，并在三秒内重算路径。演示门使用可雕刻的 `NavMeshObstacle`，收到开门请求后移除阻挡并旋转。正式场景仍需提供可更新的 NavMesh、门洞或 NavMesh 链接；静态烘焙进地面的封闭墙不会因门旋转自动变为可通行。
 
-## 门和场景接入
+## 素材来源与验证
 
-角色每帧检查 1.2 米内的碰撞体；其 MonoBehaviour 若实现 `ICharacterDoor`，会调用 `OpenForCharacter(actor)`。门组件应打开门并确保 NavMesh 上有通路，例如预先设置可通行的门洞或链接。系统会先计算完整路径，若门在关闭时切断整条 NavMesh，需在场景层给门设置可通行链接/路径，或在命令前打开门。
+人物及动画来自 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)，按 MIT 许可分发，见 `Assets/Arts/Characters/License/LICENSE.md`。导入设置位于 `Assets/Arts/Characters/Editor/RocketboxAssetSetup.cs`。六个 `.mat` 使用 URP Lit 的 Specular 工作流，body/head 绑定 BaseColor、Normal、SpecularGloss，opacity 使用 Alpha Clipping。两名人物约 7440/8732 个三角面，均有 80 个 LimbNode 骨骼；素材清单和源文件在相邻的 `大作业2/人物模型素材包`。
 
-## 人物素材的取舍
-
-现有 `大作业2/人物模型素材包` 的 Rocketbox 人物可替换 `Demo` 预制体，并将对应动画片段配置到 Animator 与目录中。该包共约 168 MB，且 `Point` 只是候选演示手势，尚无确认的精确指向动画。本模块先提供可运行的轻量演示资产生成器，不将整包复制进仓库，也不宣称已实现 `Point`。如接入 Rocketbox，保留其 MIT 许可并按素材包 `使用说明.md` 配置 Generic 骨骼与贴图。
-
-## 限制
-
-- 场景需要可连通的 NavMesh。系统不会自动烘焙，也不会创建 NavMeshSurface。
-- 默认胶囊体演示仅验证流程；最终人物外观和精确指向动画需按项目美术资源配置。
-- 编辑器生成器需要在 Unity 内运行；本交付的静态检查不等同于 Unity 实机编译和播放验证。
+源码已使用本机 Unity 6 随附程序集完成 C# 编译检查。当前执行环境缺少有效 Unity Editor 许可证，未能实际运行菜单生成器和 Play 模式；在 Unity 2022 项目中首次打开时仍需检查 FBX 导入后的外观、骨骼映射、足底位置、动画播放与状态恢复。

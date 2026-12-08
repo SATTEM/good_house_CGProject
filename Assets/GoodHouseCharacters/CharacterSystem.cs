@@ -11,6 +11,8 @@ namespace GoodHouse.Characters
         [SerializeField] private CharacterCatalog catalog;
         private readonly Dictionary<string, CharacterActor> actors = new Dictionary<string, CharacterActor>();
         private readonly Dictionary<string, CharacterActor> savedActors = new Dictionary<string, CharacterActor>();
+        private readonly Dictionary<string, bool> savedActive = new Dictionary<string, bool>();
+        private readonly Dictionary<string, CharacterActor.State> savedStates = new Dictionary<string, CharacterActor.State>();
         private CharacterScript script;
         private Coroutine scriptRunner;
         private int nextStep;
@@ -54,7 +56,8 @@ namespace GoodHouse.Characters
         public bool TryCreate(CharacterSpawn spawn, out CharacterActor actor, out string error)
         {
             actor = null;
-            if (catalog == null || !catalog.Validate(out error)) return false;
+            if (catalog == null) { error = "Character catalog is not assigned."; return false; }
+            if (!catalog.Validate(out error)) return false;
             if (spawn == null || string.IsNullOrWhiteSpace(spawn.objectId) || actors.ContainsKey(spawn.objectId))
             {
                 error = "Empty or duplicate object ID.";
@@ -151,15 +154,28 @@ namespace GoodHouse.Characters
             if (scriptMode || script == null) { error = "No loaded script, or already in script mode."; return false; }
             foreach (var pair in actors)
             {
-                pair.Value.CancelAction();
+                savedStates.Add(pair.Key, pair.Value.PauseForScript());
                 savedActors.Add(pair.Key, pair.Value);
+                savedActive.Add(pair.Key, pair.Value.gameObject.activeSelf);
                 pair.Value.gameObject.SetActive(false);
             }
             actors.Clear();
             scriptMode = true;
             nextStep = 0;
             queuedSteps = 0;
-            if (TryCreateBatch(script.initialCharacters, out error)) return true;
+            if (TryCreateBatch(script.initialCharacters, out error))
+            {
+                foreach (var step in script.steps)
+                    foreach (var command in step.commands)
+                        if (command.operation == CharacterOperation.PlayAnimation &&
+                            !actors[command.objectId].SupportsAnimation(command.animationId))
+                        {
+                            error = "Animator has no state for animation ID " + command.animationId;
+                            ExitScript();
+                            return false;
+                        }
+                return true;
+            }
             ExitScript();
             return false;
         }
@@ -188,15 +204,21 @@ namespace GoodHouse.Characters
             actors.Clear();
             foreach (var pair in savedActors)
             {
-                pair.Value.gameObject.SetActive(true);
+                pair.Value.gameObject.SetActive(savedActive[pair.Key]);
+                pair.Value.RestoreAfterScript(savedStates[pair.Key]);
                 actors.Add(pair.Key, pair.Value);
             }
             savedActors.Clear();
+            savedActive.Clear();
+            savedStates.Clear();
             scriptMode = false;
         }
 
         private IEnumerator RunSteps()
         {
+            // Ensure StartCoroutine returns and assigns scriptRunner before any
+            // step can complete synchronously (Face / SetVisible only).
+            yield return null;
             while (queuedSteps > 0 && scriptMode)
             {
                 --queuedSteps;
@@ -205,7 +227,11 @@ namespace GoodHouse.Characters
                 bool succeeded = true;
                 foreach (var command in step.commands)
                 {
-                    var actor = actors[command.objectId];
+                    if (!actors.TryGetValue(command.objectId, out var actor) || actor == null)
+                    {
+                        succeeded = false;
+                        continue;
+                    }
                     switch (command.operation)
                     {
                         case CharacterOperation.Move:
@@ -234,7 +260,8 @@ namespace GoodHouse.Characters
 
         private bool ValidateSpawns(IList<CharacterSpawn> spawns, bool ignoreCurrentActors, out string error)
         {
-            if (catalog == null || !catalog.Validate(out error)) return false;
+            if (catalog == null) { error = "Character catalog is not assigned."; return false; }
+            if (!catalog.Validate(out error)) return false;
             var ids = new HashSet<string>();
             foreach (var spawn in spawns)
             {

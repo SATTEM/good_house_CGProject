@@ -6,9 +6,9 @@ public class InteractSystem : MonoBehaviour, ISubSystem
 {
     public static InteractSystem Instance { get; private set; }
 
-    // Debug开关：勾选后，运行游戏自动打开所有物体，退出时自动关闭
+    // Debug开关：勾选后开启综合调试模式（自动全开、点击生效、按键打印状态）
     [Header("调试设置")]
-    [Tooltip("勾选后，运行游戏会尝试打开所有可交互物体（如门窗、灯）。退出运行时自动重置。")]
+    [Tooltip("勾选后：1. 运行时自动全开；2. 点击物体自动交互；3. 按P键打印状态。退出时自动重置。")]
     [SerializeField] private bool _debugAutoOpenAll = false;
 
     private Dictionary<string, IInteractable> _interactables = new Dictionary<string, IInteractable>();
@@ -28,23 +28,58 @@ public class InteractSystem : MonoBehaviour, ISubSystem
     {
         if (_debugAutoOpenAll)
         {
-            // 获取所有物体的ID列表
             List<string> allIds = new List<string>(_interactables.Keys);
-
-            // 发送 Switch 命令，让门窗、灯全部打开
             Apply(Command.Switch, allIds);
-            Debug.Log($"<color=yellow>[Debug] 自动打开了 {allIds.Count} 个交互物件。</color>");
+            Debug.Log($"<color=yellow>[InteractSystem Debug] 自动打开了 {allIds.Count} 个交互物件。</color>");
         }
     }
 
-    // 把原来的 OnDestroy 中的重置逻辑剥离出来，放到 OnApplicationQuit 中
+    private void Update()
+    {
+        // 只有在 Debug 模式下，才处理临时的测试输入
+        if (!_debugAutoOpenAll) return;
+
+        // 1. 点击测试：点击场景中的物体，自动触发 Switch
+        if (InputSystem.Instance != null && InputSystem.Instance.IsMouseClick())
+        {
+            RaycastHit hit = InputSystem.Instance.GetCurrentHit();
+            if (hit.collider != null)
+            {
+                string id = GetItem(hit);
+                if (!string.IsNullOrEmpty(id))
+                {
+                    Apply(Command.Switch, new List<string> { id });
+                }
+            }
+        }
+
+        // 2. 状态打印测试：按下 P 键，在控制台打印所有物体的实时状态
+        if (Input.GetKeyDown(KeyCode.P))
+        {
+            Debug.Log("<color=yellow>========== 交互物件状态列表 ==========</color>");
+            foreach (var kvp in _interactables)
+            {
+                var states = kvp.Value.Get();
+                if (states == null) continue;
+
+                string stateStr = "";
+                foreach (var s in states)
+                {
+                    stateStr += $"{s.Key}:{s.Value} ";
+                }
+                Debug.Log($"<color=white>ID: {kvp.Key}</color> | 状态: {stateStr}");
+            }
+            Debug.Log("<color=yellow>=======================================</color>");
+        }
+    }
+
     private void OnApplicationQuit()
     {
         if (_debugAutoOpenAll)
         {
             List<string> allIds = new List<string>(_interactables.Keys);
             Apply(Command.Reset, allIds);
-            Debug.Log("<color=yellow>[Debug] 退出前已自动关闭所有交互物件。</color>");
+            Debug.Log("<color=yellow>[InteractSystem Debug] 退出前已自动关闭所有交互物件。</color>");
         }
     }
 
@@ -56,7 +91,6 @@ public class InteractSystem : MonoBehaviour, ISubSystem
             Instance = null;
     }
 
-    // 自动扫描场景中的所有可交互物体
     private void Initialize()
     {
         InteractableBase[] allItems = FindObjectsOfType<InteractableBase>();
@@ -72,29 +106,37 @@ public class InteractSystem : MonoBehaviour, ISubSystem
     public void OnSystemStateChange(SystemState newState) { }
     public void ResetToDefault(SystemState newState) { }
 
-    // 外部系统调用批量命令接口
     public void Apply(Command command, List<string> ids)
     {
         foreach (var id in ids)
         {
             if (_interactables.TryGetValue(id, out IInteractable item))
             {
-                if (item.Check(command)) item.Apply(command);
+                if (item.Check(command))
+                {
+                    item.Apply(command);
+                    if (_debugAutoOpenAll) Debug.Log($"<color=cyan>[Debug] 执行成功: {id} -> {command}</color>");
+                }
+                else if (_debugAutoOpenAll)
+                {
+                    Debug.LogWarning($"<color=orange>[Debug] 拒绝执行: {id} 不支持命令 {command}</color>");
+                }
+            }
+            else if (_debugAutoOpenAll)
+            {
+                Debug.LogWarning($"<color=red>[Debug] 找不到目标: ID {id} 不存在！</color>");
             }
         }
     }
 
-    // 处理射线，返回对应 ID
     public string GetItem(RaycastHit hit)
     {
         if (hit.collider == null) return null;
-        // 核心：无论点中哪个零件，向父节点查找脚本组件
         IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
         if (interactable is InteractableBase baseItem) return baseItem.GetID();
         return null;
     }
 
-    // 获取指定范围内的物体 ID 列表（用于自动照明等）
     public List<string> GetItemsInRange(Vector3 center, float radius, float height)
     {
         List<string> result = new List<string>();

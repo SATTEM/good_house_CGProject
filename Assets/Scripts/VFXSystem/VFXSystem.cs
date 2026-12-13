@@ -15,6 +15,10 @@ public class VFXSystem : MonoBehaviour, ISubSystem
     private List<VFXObject> _activeVFX = new List<VFXObject>();
     private Dictionary<VFXObject, VFXRecord> _recordMap = new Dictionary<VFXObject, VFXRecord>();
 
+    private VFXScriptData _currentScript;
+    private int _currentStep = -1;
+    private string _currentScriptId;
+
 
     private void Awake() 
     {
@@ -60,7 +64,6 @@ public class VFXSystem : MonoBehaviour, ISubSystem
         vfxObject.Initialize(description);
         _activeVFX.Add(vfxObject);
 
-        // 记录到内存表
         VFXRecord record = new VFXRecord 
         {
             vfxID = description.vfxID,
@@ -93,8 +96,23 @@ public class VFXSystem : MonoBehaviour, ISubSystem
     }
 
 
-    public void ResetToDefault(SystemState newState) { ClearAllActiveVFX(); }
-    public void OnSystemStateChange(SystemState newState) { }
+    public void ResetToDefault(SystemState newState) 
+    { 
+        ClearAllActiveVFX(); 
+        ExitScript(); 
+    }
+
+
+    public void OnSystemStateChange(SystemState newState) 
+    { 
+        if (newState == SystemState.Overview || newState == SystemState.Wander)
+        {
+            if (_currentScript != null)
+            {
+                ExitScript();
+            }
+        }
+    }
 
 
     public void ClearAllActiveVFX() 
@@ -147,23 +165,133 @@ public class VFXSystem : MonoBehaviour, ISubSystem
 
     // ================= 脚本分步演示驱动接口 =================
 
-    // 外部系统传入当前步的特效，系统自动清空上一步并生成当前步
-    public void UpdateVFXForStep(List<VFXDescription> currentStepDescriptions)
+    public void InitScript(string scriptId)
     {
+        _currentScriptId = scriptId;
+        // 【已修改回标准路径】直接去 StreamingAssets/Demostrations/[scriptId]/VFXScript.json 找文件
+        string path = Path.Combine(Application.streamingAssetsPath, "Demostrations", scriptId, "VFXScript.json");
+        
+        if (!File.Exists(path))
+        {
+            Debug.LogError($"[VFXSystem] 找不到演示脚本文件: {path}。请检查文件夹层级和拼写！");
+            return;
+        }
+
+        string json = File.ReadAllText(path);
+        _currentScript = JsonUtility.FromJson<VFXScriptData>(json);
+        
         ClearAllActiveVFX(); 
 
-        if (currentStepDescriptions == null || currentStepDescriptions.Count == 0) return;
+        _currentStep = 0;
+        LoadStepData(_currentStep); 
+        Debug.Log($"[VFXSystem] 演示脚本 {scriptId} 加载成功，处于第0步。");
+    }
 
-        foreach (var desc in currentStepDescriptions)
+
+    public void NextStep()
+    {
+        if (_currentScript == null || _currentScript.steps == null)
         {
+            Debug.LogWarning("[VFXSystem] 未加载脚本，无法推进。");
+            return;
+        }
+
+        _currentStep++;
+        if (_currentStep >= _currentScript.steps.Count)
+        {
+            Debug.LogWarning("[VFXSystem] 脚本已播放完毕。");
+            return;
+        }
+
+        ClearAllActiveVFX();
+        LoadStepData(_currentStep);
+        Debug.Log($"[VFXSystem] 演示推进一步，当前为第 {_currentStep} 步。");
+    }
+
+
+    public void ExitScript()
+    {
+        _currentScript = null;
+        _currentStep = -1;
+        _currentScriptId = null;
+        ClearAllActiveVFX();
+        Debug.Log("[VFXSystem] 已退出脚本演示模式，清空所有特效。");
+    }
+
+
+    private void LoadStepData(int stepIndex)
+    {
+        if (_currentScript == null || stepIndex >= _currentScript.steps.Count) return;
+
+        var stepData = _currentScript.steps[stepIndex];
+        if (stepData.vfxList == null) return;
+
+        foreach (var data in stepData.vfxList)
+        {
+            VFXDescription desc = ScriptableObject.CreateInstance<VFXDescription>();
+            
+            if (System.Enum.TryParse(data.vfxID, out VFXID id))
+            {
+                desc.vfxID = id;
+            }
+            else
+            {
+                Debug.LogError($"[VFXSystem] 脚本解析失败：未知的特效 ID '{data.vfxID}'");
+                Destroy(desc);
+                continue;
+            }
+
+            desc.position = (data.position != null && data.position.Length >= 3) ? new Vector3(data.position[0], data.position[1], data.position[2]) : Vector3.zero;
+            desc.rotation = (data.rotation != null && data.rotation.Length >= 3) ? Quaternion.Euler(data.rotation[0], data.rotation[1], data.rotation[2]) : Quaternion.identity;
+            desc.scale = (data.scale != null && data.scale.Length >= 3) ? new Vector3(data.scale[0], data.scale[1], data.scale[2]) : Vector3.one;
+            
+            if (!string.IsNullOrEmpty(data.colorHex) && ColorUtility.TryParseHtmlString(data.colorHex, out Color color))
+            {
+                desc.mainColor = color;
+            }
+            else
+            {
+                desc.mainColor = Color.white;
+            }
+            
+            desc.playbackSpeed = data.speed;
+            desc.playOnCreate = true;
+
+            desc.points.Clear();
+            if (data.points != null)
+            {
+                foreach (var p in data.points)
+                {
+                    if (p != null && p.Length >= 3) desc.points.Add(new Vector3(p[0], p[1], p[2]));
+                }
+            }
+
             CreateVFX(desc);
+            Destroy(desc);
         }
     }
-    
-    // 演示结束或中断接口
-    public void StopScriptDemo()
+
+    [System.Serializable]
+    private class VFXScriptData
     {
-        ClearAllActiveVFX();
-        Debug.Log("[VFXSystem] 演示模式结束或中断，已清空所有特效。");
+        public List<VFXStepData> steps;
+    }
+
+    [System.Serializable]
+    private class VFXStepData
+    {
+        public List<VFXItemData> vfxList;
+    }
+
+    [System.Serializable]
+    private class VFXItemData
+    {
+        public string vfxID;
+        public float[] position;
+        public float[] rotation;
+        public float[] scale;
+        public string colorHex;
+        public float speed;
+        public List<float[]> points;
     }
 }

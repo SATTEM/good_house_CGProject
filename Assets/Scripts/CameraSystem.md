@@ -16,8 +16,8 @@
 | `command.characterId` | `string` | `Bind` 的角色对象 ID |
 
 `CameraStand` 是另一个 ScriptableObject，包含 `standId`、`position`、`eulerAngles`、`description`。在 `CameraSystem.stands` 中登记后，`Load(standId, out position, out rotation, out description)` 才能解析 ID。ID 应唯一。`Bind` 每帧通过 `CharacterSystem.TryGetHeadPose` 跟随角色头骨的世界位置和朝向；目标角色不存在时自动解除绑定。
-主系统进入 `Wander` 时自动尝试绑定对象 ID 为 `Player` 的角色，返回 `Overview` 时解除绑定。
+主系统进入 `Wander` 时自动尝试绑定对象 ID 为 `Player` 的角色；若角色稍后才创建，则持续重试。返回 `Overview` 时解除绑定。`Move` 和 `Orbit` 的持续时间为 0 时会立即完成，不占用后续时间步。
 
 一段与设计文档示例对应的资产填写方式：初始化表 `camera.position = 正门上方坐标`、`camera.eulerAngles = 朝向房屋的角度`；`steps[0] = { index: 1, operation: Move, pose: 背面上方坐标和角度, duration: 4 }`；`steps[1] = { index: 2, operation: Set, pose.standId: "GateOut" }`。先创建并在 `stands` 登记 `GateOut` 机位。真实坐标由场景制作者填写。
 
-演示系统调用顺序：`LoadScript(initializeTable, cameraScript, out error)` 仅校验并加载；`InitAsScript(out error)` 保存现有位置、朝向和绑定并应用初始化表；每次 `PerformScript()` 排队一个时间步，当前移动完成后再执行下一步，完成时触发 `StepFinished(index, success)`；`ExitScript()` 停止运镜并恢复原位姿和绑定。`Set` 与 `Move` 同时提供 `(Vector3, Quaternion)` 和机位 ID 重载。
+调用方按顺序执行：`LoadScript(initializeTable, cameraScript, out error)` 仅校验并加载；`InitAsScript(out error)` 保存现有位置、朝向和绑定并应用初始化表；每次 `PerformScript()` 排队一个时间步，当前移动完成后再执行下一步，完成时触发 `StepFinished(index, success)`；`ExitScript()` 停止运镜并恢复原位姿和绑定。`Set` 与 `Move` 同时提供 `(Vector3, Quaternion)` 和机位 ID 重载。当前 `DemostrationSystem` 仅调用 VFXSystem，尚未统一调度相机资产。

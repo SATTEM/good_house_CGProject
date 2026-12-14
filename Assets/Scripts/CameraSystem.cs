@@ -17,12 +17,14 @@ namespace GoodHouse.Cameras
         private Coroutine motion;
         private Coroutine scriptRunner;
         private string bindId;
+        private bool pendingRoamBind;
         private bool scriptMode;
         private int nextStep;
         private int queuedSteps;
         private Vector3 savedPosition;
         private Quaternion savedRotation;
         private string savedBindId;
+        private bool savedPendingRoamBind;
         private bool registered;
 
         public SubSystemType SystemType { get { return SubSystemType.Camera; } }
@@ -49,11 +51,14 @@ namespace GoodHouse.Cameras
 
         private void LateUpdate()
         {
+            if (pendingRoamBind && !scriptMode && Bind("Player")) pendingRoamBind = false;
             if (bindId == null || mainCamera == null) return;
             var characters = MainSystem.Instance == null ? null :
                 MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character);
             if (characters == null || !characters.TryGetHeadPose(bindId, out var position, out var rotation))
             {
+                pendingRoamBind = !scriptMode && MainSystem.Instance != null &&
+                                  MainSystem.Instance.GetCurrentState() == SystemState.Wander;
                 Unbind();
                 return;
             }
@@ -62,8 +67,12 @@ namespace GoodHouse.Cameras
 
         public void OnSystemStateChange(SystemState state)
         {
-            if (state == SystemState.Wander) Bind("Player");
-            else if (state == SystemState.Overview) Unbind();
+            if (state == SystemState.Wander) pendingRoamBind = !Bind("Player");
+            else
+            {
+                pendingRoamBind = false;
+                if (state == SystemState.Overview) Unbind();
+            }
         }
         public void ResetToDefault(SystemState state) { ExitScript(); }
 
@@ -83,6 +92,7 @@ namespace GoodHouse.Cameras
         {
             StopMotion();
             Unbind();
+            pendingRoamBind = false;
             if (mainCamera != null) mainCamera.transform.SetPositionAndRotation(position, rotation);
         }
 
@@ -98,6 +108,12 @@ namespace GoodHouse.Cameras
             if (mainCamera == null || duration < 0f) return false;
             StopMotion();
             Unbind();
+            pendingRoamBind = false;
+            if (duration == 0f)
+            {
+                mainCamera.transform.SetPositionAndRotation(position, rotation);
+                return true;
+            }
             motion = StartCoroutine(MoveRoutine(position, rotation, duration, ease));
             return true;
         }
@@ -112,6 +128,14 @@ namespace GoodHouse.Cameras
             if (mainCamera == null || duration < 0f) return false;
             StopMotion();
             Unbind();
+            pendingRoamBind = false;
+            if (duration == 0f)
+            {
+                mainCamera.transform.position = center +
+                    Quaternion.AngleAxis(degrees, Vector3.up) * (mainCamera.transform.position - center);
+                if (mainCamera.transform.position != center) mainCamera.transform.LookAt(center);
+                return true;
+            }
             motion = StartCoroutine(OrbitRoutine(center, degrees, duration));
             return true;
         }
@@ -123,6 +147,7 @@ namespace GoodHouse.Cameras
             if (mainCamera == null || characters == null ||
                 !characters.TryGetHeadPose(characterId, out var position, out var rotation)) return false;
             StopMotion();
+            pendingRoamBind = false;
             bindId = characterId;
             mainCamera.transform.SetPositionAndRotation(position, rotation);
             return true;
@@ -164,6 +189,7 @@ namespace GoodHouse.Cameras
             savedPosition = mainCamera.transform.position;
             savedRotation = mainCamera.transform.rotation;
             savedBindId = bindId;
+            savedPendingRoamBind = pendingRoamBind;
             Set(position, rotation);
             scriptMode = true;
             nextStep = queuedSteps = 0;
@@ -188,6 +214,7 @@ namespace GoodHouse.Cameras
             queuedSteps = 0;
             Set(savedPosition, savedRotation);
             if (savedBindId != null) Bind(savedBindId);
+            else pendingRoamBind = savedPendingRoamBind;
         }
 
         private IEnumerator RunSteps()
@@ -237,7 +264,6 @@ namespace GoodHouse.Cameras
         {
             var source = mainCamera.transform.position;
             var sourceRotation = mainCamera.transform.rotation;
-            if (duration <= 0f) { mainCamera.transform.SetPositionAndRotation(target, targetRotation); motion = null; yield break; }
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
             {
                 float t = Mathf.Clamp01(elapsed / duration);
@@ -252,7 +278,6 @@ namespace GoodHouse.Cameras
         private IEnumerator OrbitRoutine(Vector3 center, float degrees, float duration)
         {
             var start = mainCamera.transform.position - center;
-            if (duration <= 0f) duration = 0.001f;
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
             {
                 var offset = Quaternion.AngleAxis(degrees * Mathf.Clamp01(elapsed / duration), Vector3.up) * start;

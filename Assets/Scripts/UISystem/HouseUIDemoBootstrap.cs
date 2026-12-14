@@ -16,7 +16,7 @@ namespace GoodHouse.UI
         private static readonly Color Muted = Hex("#9AB3C1");
         private static readonly Color White = Hex("#F5FAFC");
         private HouseUIManager manager;
-        private Text modeLabel, statusLabel, solarValue, rainValue, detailTitle, detailSubtitle;
+        private Text modeLabel, statusLabel, solarValue, rainValue, detailTitle, detailSubtitle, timeLabel;
         private Text[] tableValues;
         private string activeTopic = "solar";
         private Font font;
@@ -146,6 +146,7 @@ namespace GoodHouse.UI
             manager.Register("header", header.gameObject);
             TextAt("GOOD HOUSE  /  智慧住宅", header, .035f, .22f, .44f, .79f, 30, White, FontStyle.Bold);
             TextAt("可持续建筑 · 交互展示系统", header, .035f, .02f, .44f, .31f, 15, Muted);
+            timeLabel = TextAt("14:32", header, .66f, .30f, .77f, .74f, 19, White, FontStyle.Bold, TextAnchor.MiddleRight);
             TextAt("●  系统运行中", header, .78f, .30f, .97f, .74f, 19, Accent, FontStyle.Bold, TextAnchor.MiddleRight);
 
             var mode = Panel("Mode switch", root, .035f, .795f, .49f, .865f, Surface);
@@ -163,6 +164,11 @@ namespace GoodHouse.UI
             ButtonAt("02   降雨与雨水回收", demo, .07f, .47f, .93f, .59f, () => TriggerDemo("rain_demo", "正在演示：降雨与雨水回收"));
             ButtonAt("03   室内节能策略", demo, .07f, .31f, .93f, .43f, () => TriggerDemo("energy_demo", "正在演示：室内节能策略"));
             ButtonAt("04   自动讲解流程", demo, .07f, .15f, .93f, .27f, () => { manager.ApplyPreset("presentation"); TriggerDemo("auto_presentation", "自动讲解已触发"); });
+
+            // The demonstration system subscribes to these commands and advances
+            // the loaded .asset scripts one time step at a time.
+            ButtonAt("下一步", demo, .07f, .02f, .48f, .13f, () => TriggerDemo("presentation_next", "演示进入下一步"));
+            ButtonAt("重新播放", demo, .52f, .02f, .93f, .13f, () => TriggerDemo("presentation_restart", "演示已重置"));
 
             var topics = Panel("Topics", root, .28f, .69f, .72f, .765f, Surface);
             manager.Register("topics", topics.gameObject);
@@ -246,10 +252,12 @@ namespace GoodHouse.UI
             if (previewCamera != null)
                 previewCamera.rect = preset == "overview" ? OverviewCameraRect : originalCameraRect;
             modeLabel.text = preset == "roam" ? "当前：漫游" : preset == "presentation" ? "当前：演示" : "当前：总览";
+            if (timeLabel != null && preset == "roam") timeLabel.text = "12:00";
         }
 
         private void OnMetricsUpdated(HouseMetrics data)
         {
+            if (timeLabel != null) timeLabel.text = data.time;
             solarValue.text = data.solarPowerKw.ToString("0.00") + " kW";
             rainValue.text = data.rainStoredTons.ToString("0.0") + " t";
             UpdateTable(data);

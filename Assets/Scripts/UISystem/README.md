@@ -8,6 +8,8 @@
 
 ## 已实现的交互
 
+进入 `roam` 预设时，`HouseUIManager` 调用已接入的 `IHouseTimeController.SetTime(12, 0)`；未绑定该接口时直接调用现有 `EnvironmentSystem.SetTimeOfDay(12f)`，并在必要时先退出环境演示脚本。界面时间显示为 `12:00`，同时广播 `set_daytime` 命令。环境系统不存在或设置失败时，把 `RenderSettings.sun` 的方向和亮度设为正午作为视觉兜底。演示面板另有 `presentation_next`、`presentation_restart` 命令，供演示系统推进及重置各子系统的 `.asset` 脚本。
+
 | 功能 | UI / 调用方式 |
 | --- | --- |
 | 显示或隐藏组件 | `manager.SetVisible("metrics", false)`，可用 ID：`background`、`overviewBackground`、`header`、`mode`、`demo`、`topics`、`metrics`、`cameraView`、`detail`、`footer` |

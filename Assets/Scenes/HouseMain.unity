@@ -2681,6 +2681,12 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   _maxRayDistance: 500
+  _floorLayerMask:
+    serializedVersion: 2
+    m_Bits: 65536
+  _interactRange: 2
+  _mouseSensitivity: 5
+  _mainCharacterId: Player
 --- !u!4 &471650850
 Transform:
   m_ObjectHideFlags: 0

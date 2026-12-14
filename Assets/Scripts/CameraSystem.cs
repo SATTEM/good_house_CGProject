@@ -25,6 +25,10 @@ namespace GoodHouse.Cameras
         private Quaternion savedRotation;
         private string savedBindId;
         private bool savedPendingRoamBind;
+        private Vector3 overviewPosition;
+        private Quaternion overviewRotation;
+        private bool hasOverviewPose;
+        private SystemState currentState = SystemState.Overview;
         private bool registered;
 
         public SubSystemType SystemType { get { return SubSystemType.Camera; } }
@@ -67,12 +71,32 @@ namespace GoodHouse.Cameras
 
         public void OnSystemStateChange(SystemState state)
         {
-            if (state == SystemState.Wander) pendingRoamBind = !Bind("Player");
+            if (state != SystemState.Demostrate && scriptMode) ExitScript();
+            if (state == SystemState.Wander)
+            {
+                if (currentState == SystemState.Overview && mainCamera != null)
+                {
+                    overviewPosition = mainCamera.transform.position;
+                    overviewRotation = mainCamera.transform.rotation;
+                    hasOverviewPose = true;
+                }
+                pendingRoamBind = !Bind("Player");
+            }
             else
             {
                 pendingRoamBind = false;
-                if (state == SystemState.Overview) Unbind();
+                if (state == SystemState.Overview)
+                {
+                    if (hasOverviewPose) Set(overviewPosition, overviewRotation);
+                    else if (mainCamera != null)
+                    {
+                        overviewPosition = mainCamera.transform.position;
+                        overviewRotation = mainCamera.transform.rotation;
+                        hasOverviewPose = true;
+                    }
+                }
             }
+            currentState = state;
         }
         public void ResetToDefault(SystemState state) { ExitScript(); }
 

@@ -1,0 +1,57 @@
+{
+    "steps": [
+        { "vfxList": [] },
+        {
+            "vfxList": [
+                {
+                    "vfxID": "Fire",
+                    "position": [-2.0, 0.0, 3.0],
+                    "rotation": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                    "colorHex": "#FFFFFF",
+                    "speed": 1.0,
+                    "points": []
+                }
+            ]
+        },
+        {
+            "vfxList": [
+                {
+                    "vfxID": "Fire",
+                    "position": [-2.0, 0.0, 3.0],
+                    "rotation": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                    "colorHex": "#FFFFFF",
+                    "speed": 1.0,
+                    "points": []
+                },
+                {
+                    "vfxID": "Smoke",
+                    "position": [0.0, 1.0, 3.0],
+                    "rotation": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                    "colorHex": "#FFFFFF",
+                    "speed": 1.0,
+                    "points": []
+                }
+            ]
+        },
+        {
+            "vfxList": [
+                {
+                    "vfxID": "GlowLine",
+                    "position": [0.0, 2.0, 3.0],
+                    "rotation": [0.0, 0.0, 0.0],
+                    "scale": [1.0, 1.0, 1.0],
+                    "colorHex": "#00FFFF",
+                    "speed": 1.0,
+                    "points": [
+                        [-3.0, 1.0, 0.0],
+                        [0.0, 4.0, 0.0],
+                        [3.0, 1.0, 0.0]
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -9398,6 +9398,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   catalog: {fileID: 11400000, guid: e4b333fbc0473fc4ca22355f356ed1f2, type: 2}
+  roamingPlayer:
+    modelId: Male
+    objectId: Player
+    position: {x: 0, y: 0, z: 10}
+    eulerAngles: {x: 0, y: 180, z: 0}
+    visible: 1
 --- !u!1 &7281041004
 GameObject:
   m_ObjectHideFlags: 0

@@ -17,6 +17,8 @@
 
 `CharacterCatalog` 将静态模型 ID `Male`、`Female` 映射到预制体、Animator、移动速度和支持的动画 ID。`CharacterSystem.TryCreate(CharacterSpawn, out actor, out error)` 以模型 ID 创建角色，并以独立的对象 ID 注册；`TryRemove(objectId)` 取消操作并销毁对象。`TryCreateBatch` 在批量创建前检查未知模型和重复对象 ID。`CharacterActor` 提供 `SetVisible`、`TryMoveTo`、`TryPlayAnimation`、`Face`、`CancelAction` 和 `TryGetHeadPose(out position, out rotation)`。头部接口返回世界坐标系下的头骨位置与朝向；Generic Rocketbox 模型使用 `Bip01 Head` 骨骼。
 
+主场景 `HouseMain` 的 `CharacterSystem.roamingPlayer` 配置为 `Male` / `Player`，在进入 `Wander` 时按场景入口坐标 `(0, 0, 10)` 创建一次，供相机绑定。离开演示状态时自动调用 `ExitScript()` 恢复原角色。若要让角色寻路，主场景仍需配置可用 NavMesh；当前入口创建与相机绑定不依赖寻路。
+
 `CharacterScript` 包含：
 
 | 字段 | 格式 | 用途 |

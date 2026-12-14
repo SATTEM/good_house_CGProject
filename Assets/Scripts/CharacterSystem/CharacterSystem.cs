@@ -9,6 +9,7 @@ namespace GoodHouse.Characters
     public sealed class CharacterSystem : MonoBehaviour, ISubSystem
     {
         [SerializeField] private CharacterCatalog catalog;
+        [SerializeField] private CharacterSpawn roamingPlayer;
         private readonly Dictionary<string, CharacterActor> actors = new Dictionary<string, CharacterActor>();
         private readonly Dictionary<string, CharacterActor> savedActors = new Dictionary<string, CharacterActor>();
         private readonly Dictionary<string, bool> savedActive = new Dictionary<string, bool>();
@@ -45,7 +46,11 @@ namespace GoodHouse.Characters
 
         public void OnSystemStateChange(SystemState newState)
         {
-            // The caller chooses when to enter and leave scripted presentation.
+            if (newState != SystemState.Demostrate && scriptMode) ExitScript();
+            if (newState != SystemState.Wander || roamingPlayer == null ||
+                actors.ContainsKey(roamingPlayer.objectId)) return;
+            if (!TryCreate(roamingPlayer, out _, out var error))
+                Debug.LogWarning("Could not create roaming player: " + error, this);
         }
 
         public bool TryGet(string objectId, out CharacterActor actor)

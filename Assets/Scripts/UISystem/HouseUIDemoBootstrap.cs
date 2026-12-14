@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -8,6 +9,7 @@ namespace GoodHouse.UI
     [RequireComponent(typeof(HouseUIManager))]
     public sealed class HouseUIDemoBootstrap : MonoBehaviour, ISubSystem
     {
+        [SerializeField] private string presentationScriptId = "";
         private static readonly Rect OverviewCameraRect = new Rect(.28f, .31f, .44f, .355f);
         private static readonly Color Bg = Hex("#07121D");
         private static readonly Color Surface = Hex("#102333");
@@ -22,6 +24,7 @@ namespace GoodHouse.UI
         private Font font;
         private Camera previewCamera;
         private Rect originalCameraRect;
+        private int presentationStep = -1;
 
         private void Awake()
         {
@@ -58,6 +61,12 @@ namespace GoodHouse.UI
                 MainSystem.Instance.UnregisterSubSystem(this);
         }
 
+        private void Start()
+        {
+            if (EnvironmentSystem.Instance != null && FindObjectOfType<EnvironmentUIBridge>() == null)
+                gameObject.AddComponent<EnvironmentUIBridge>();
+        }
+
         public SubSystemType SystemType { get { return SubSystemType.UI; } }
 
         public void ResetToDefault(SystemState newState)
@@ -67,6 +76,7 @@ namespace GoodHouse.UI
 
         public void OnSystemStateChange(SystemState newState)
         {
+            if (newState != SystemState.Demostrate) presentationStep = -1;
             string preset;
             switch (newState)
             {
@@ -82,23 +92,81 @@ namespace GoodHouse.UI
 
         private void OnCommandRequested(string command)
         {
-            if (MainSystem.Instance == null) return;
-
             switch (command)
             {
                 case "enter_overview":
-                    MainSystem.Instance.SwitchTo(SystemState.Overview);
+                    MainSystem.Instance?.SwitchTo(SystemState.Overview);
                     break;
                 case "enter_roam":
-                    MainSystem.Instance.SwitchTo(SystemState.Wander);
+                    MainSystem.Instance?.SwitchTo(SystemState.Wander);
                     break;
                 case "solar_demo":
                 case "rain_demo":
                 case "energy_demo":
+                    MainSystem.Instance?.SwitchTo(SystemState.Demostrate);
+                    break;
                 case "auto_presentation":
-                    MainSystem.Instance.SwitchTo(SystemState.Demostrate);
+                    MainSystem.Instance?.SwitchTo(SystemState.Demostrate);
+                    StartPresentation();
+                    break;
+                case "presentation_next":
+                    NextPresentation();
+                    break;
+                case "presentation_restart":
+                    StartPresentation();
                     break;
             }
+        }
+
+        private void StartPresentation()
+        {
+            presentationStep = -1;
+            if (string.IsNullOrEmpty(presentationScriptId))
+            {
+                statusLabel.text = "未配置讲解脚本 ID";
+                return;
+            }
+            var demo = DemostrationSystem.Instance;
+            if (demo == null) demo = gameObject.AddComponent<DemostrationSystem>();
+            demo.FetchScriptInfos();
+            if (VFXSystem.Instance == null)
+            {
+                statusLabel.text = "演示系统尚未就绪";
+                return;
+            }
+            if (!demo.GetScriptInfos().ContainsKey(presentationScriptId))
+            {
+                statusLabel.text = "未配置可用的讲解脚本";
+                return;
+            }
+            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Demostrations", presentationScriptId, "VFXScript.json")))
+            {
+                statusLabel.text = "讲解脚本缺少 VFXScript.json";
+                return;
+            }
+            demo.Terminate();
+            demo.LoadScript(presentationScriptId);
+            presentationStep = 0;
+            statusLabel.text = "讲解已加载 · 点击下一步";
+        }
+
+        private void NextPresentation()
+        {
+            var demo = DemostrationSystem.Instance;
+            if (demo == null || presentationStep < 0 ||
+                !demo.GetScriptInfos().TryGetValue(presentationScriptId, out var info))
+            {
+                statusLabel.text = "请先加载讲解脚本";
+                return;
+            }
+            if (presentationStep >= info.length)
+            {
+                statusLabel.text = "讲解已结束";
+                return;
+            }
+            demo.Next();
+            presentationStep++;
+            statusLabel.text = $"讲解进度 {presentationStep}/{info.length}";
         }
 
         private void BuildCanvas()
@@ -162,13 +230,11 @@ namespace GoodHouse.UI
             TextAt("选择场景，观察住宅系统响应", demo, .07f, .79f, .93f, .88f, 15, Muted);
             ButtonAt("01   日照与光伏发电", demo, .07f, .63f, .93f, .75f, () => TriggerDemo("solar_demo", "正在演示：日照与光伏发电"));
             ButtonAt("02   降雨与雨水回收", demo, .07f, .47f, .93f, .59f, () => TriggerDemo("rain_demo", "正在演示：降雨与雨水回收"));
-            ButtonAt("03   室内节能策略", demo, .07f, .31f, .93f, .43f, () => TriggerDemo("energy_demo", "正在演示：室内节能策略"));
-            ButtonAt("04   自动讲解流程", demo, .07f, .15f, .93f, .27f, () => { manager.ApplyPreset("presentation"); TriggerDemo("auto_presentation", "自动讲解已触发"); });
+            ButtonAt("03   室内节能策略", demo, .07f, .31f, .93f, .43f, () => TriggerDemo("energy_demo", "室内节能演示尚未接入"));
+            ButtonAt("04   自动讲解流程", demo, .07f, .15f, .93f, .27f, () => { manager.ApplyPreset("presentation"); manager.Trigger("auto_presentation"); });
 
-            // The demonstration system subscribes to these commands and advances
-            // the loaded .asset scripts one time step at a time.
-            ButtonAt("下一步", demo, .07f, .02f, .48f, .13f, () => TriggerDemo("presentation_next", "演示进入下一步"));
-            ButtonAt("重新播放", demo, .52f, .02f, .93f, .13f, () => TriggerDemo("presentation_restart", "演示已重置"));
+            ButtonAt("下一步", demo, .07f, .02f, .48f, .13f, () => manager.Trigger("presentation_next"));
+            ButtonAt("重新播放", demo, .52f, .02f, .93f, .13f, () => manager.Trigger("presentation_restart"));
 
             var topics = Panel("Topics", root, .28f, .69f, .72f, .765f, Surface);
             manager.Register("topics", topics.gameObject);

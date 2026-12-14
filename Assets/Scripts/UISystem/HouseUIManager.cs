@@ -109,14 +109,14 @@ namespace GoodHouse.UI
             // mode whenever the player is allowed to look up in roaming mode.
             if (name == "roam")
             {
+                var environment = EnvironmentSystem.Instance;
+                if (environment != null && environment.IsScriptMode) environment.ExitScript();
                 if (TimeController != null)
                 {
                     TimeController.SetTime(12, 0);
                 }
-                else if (EnvironmentSystem.Instance != null)
+                else if (environment != null)
                 {
-                    var environment = EnvironmentSystem.Instance;
-                    if (environment.IsScriptMode) environment.ExitScript();
                     if (!environment.SetTimeOfDay(12f)) SetNoonLighting();
                 }
                 else

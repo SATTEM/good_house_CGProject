@@ -22,6 +22,12 @@ namespace GoodHouse.UI
         HouseMetrics GetMetrics();
     }
 
+    // The environment implementation sets its simulation clock through this hook.
+    public interface IHouseTimeController
+    {
+        void SetTime(int hour, int minute);
+    }
+
     public sealed class SampleHouseDataSource : IHouseDataSource
     {
         public HouseMetrics GetMetrics() { return new HouseMetrics(); }
@@ -47,6 +53,7 @@ namespace GoodHouse.UI
         public event Action<HouseMetrics> MetricsUpdated;
 
         public IHouseDataSource DataSource { get; set; }
+        public IHouseTimeController TimeController { get; set; }
         public string CurrentPreset { get; private set; }
         public HouseMetrics CurrentMetrics { get; private set; }
 
@@ -98,6 +105,27 @@ namespace GoodHouse.UI
             LoadConfiguredPresets();
             HashSet<string> visible;
             if (!presets.TryGetValue(name, out visible)) return false;
+            // The available skybox depicts noon; keep the simulation and UI in day
+            // mode whenever the player is allowed to look up in roaming mode.
+            if (name == "roam")
+            {
+                var environment = EnvironmentSystem.Instance;
+                if (environment != null && environment.IsScriptMode) environment.ExitScript();
+                if (TimeController != null)
+                {
+                    TimeController.SetTime(12, 0);
+                }
+                else if (environment != null)
+                {
+                    if (!environment.SetTimeOfDay(12f)) SetNoonLighting();
+                }
+                else
+                {
+                    SetNoonLighting();
+                }
+                if (CurrentMetrics != null) CurrentMetrics.time = "12:00";
+                CommandRequested?.Invoke("set_daytime");
+            }
             foreach (var pair in groups) pair.Value.SetActive(visible.Contains(pair.Key));
             CurrentPreset = name;
             PresetChanged?.Invoke(name);
@@ -113,8 +141,18 @@ namespace GoodHouse.UI
         public HouseMetrics RefreshMetrics()
         {
             CurrentMetrics = (DataSource ?? (DataSource = new SampleHouseDataSource())).GetMetrics() ?? new HouseMetrics();
+            if (CurrentPreset == "roam") CurrentMetrics.time = "12:00";
             MetricsUpdated?.Invoke(CurrentMetrics);
             return CurrentMetrics;
+        }
+
+        private static void SetNoonLighting()
+        {
+            // Fallback until an environment system supplies a simulation clock.
+            var sun = RenderSettings.sun;
+            if (sun == null) return;
+            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            sun.intensity = Mathf.Max(sun.intensity, 1f);
         }
     }
 }

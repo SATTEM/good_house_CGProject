@@ -9,6 +9,7 @@ namespace GoodHouse.Characters
     public sealed class CharacterSystem : MonoBehaviour, ISubSystem
     {
         [SerializeField] private CharacterCatalog catalog;
+        [SerializeField] private CharacterSpawn roamingPlayer;
         private readonly Dictionary<string, CharacterActor> actors = new Dictionary<string, CharacterActor>();
         private readonly Dictionary<string, CharacterActor> savedActors = new Dictionary<string, CharacterActor>();
         private readonly Dictionary<string, bool> savedActive = new Dictionary<string, bool>();
@@ -45,12 +46,40 @@ namespace GoodHouse.Characters
 
         public void OnSystemStateChange(SystemState newState)
         {
-            // The caller chooses when to enter and leave scripted presentation.
+            if (newState != SystemState.Demostrate && scriptMode) ExitScript();
+            if (newState != SystemState.Wander || roamingPlayer == null ||
+                actors.ContainsKey(roamingPlayer.objectId)) return;
+            if (!TryCreate(roamingPlayer, out _, out var error))
+                Debug.LogWarning("Could not create roaming player: " + error, this);
         }
 
         public bool TryGet(string objectId, out CharacterActor actor)
         {
             return actors.TryGetValue(objectId, out actor);
+        }
+
+        // Camera system: the head bone pose is in world space.
+        public bool TryGetHeadPose(string objectId, out Vector3 position, out Quaternion facing)
+        {
+            position = Vector3.zero;
+            facing = Quaternion.identity;
+            return TryGet(objectId, out var actor) && actor != null &&
+                   actor.TryGetHeadPose(out position, out facing);
+        }
+
+        // Input system: direction is a world-space direction on the horizontal plane.
+        public bool TrySetFacing(string objectId, Vector3 direction)
+        {
+            return TryGet(objectId, out var actor) && actor != null &&
+                   actor.SetHeadAndBodyFacing(direction);
+        }
+
+        // Input system: a raycast may hit a child mesh or collider of the actor.
+        public bool TryGetFromHit(GameObject hitObject, out CharacterActor actor)
+        {
+            actor = hitObject == null ? null : hitObject.GetComponentInParent<CharacterActor>();
+            return actor != null && actor.ObjectId != null &&
+                   actors.TryGetValue(actor.ObjectId, out var current) && current == actor;
         }
 
         public bool TryCreate(CharacterSpawn spawn, out CharacterActor actor, out string error)
@@ -125,7 +154,8 @@ namespace GoodHouse.Characters
                 var used = new HashSet<string>();
                 foreach (var command in step.commands)
                 {
-                    if (command == null || !ids.TryGetValue(command.objectId ?? "", out var model) || !used.Add(command.objectId))
+                    CharacterCatalog.Model model;
+                    if (command == null || !ids.TryGetValue(command.objectId ?? "", out model) || !used.Add(command.objectId))
                     {
                         error = "Unknown or repeated object ID in step " + step.index;
                         return false;
@@ -147,6 +177,19 @@ namespace GoodHouse.Characters
             script = JsonUtility.FromJson<CharacterScript>(JsonUtility.ToJson(value));
             error = null;
             return true;
+        }
+
+        // The demonstration folder stores the initialization table and script as
+        // separate .asset files; this overload joins them for the existing runner.
+        public bool LoadScript(CharacterInitializeTable table, CharacterScriptAsset asset, out string error)
+        {
+            if (table == null || asset == null)
+            { error = "Character table or script asset is missing."; return false; }
+            return LoadScript(new CharacterScript
+            {
+                initialCharacters = table.initialCharacters,
+                steps = asset.steps
+            }, out error);
         }
 
         public bool InitAsScript(out string error)

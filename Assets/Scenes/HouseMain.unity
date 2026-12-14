@@ -8744,6 +8744,7 @@ GameObject:
   - component: {fileID: 1997021455}
   - component: {fileID: 1997021454}
   - component: {fileID: 1997021457}
+  - component: {fileID: 1997021458}
   m_Layer: 0
   m_Name: MainCamera
   m_TagString: MainCamera
@@ -8810,6 +8811,22 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
+--- !u!114 &1997021458
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1997021453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aba32ab84c2b4c2595f73916d5ed2b5a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  mainCamera: {fileID: 1997021455}
+  stands: []
+  initializeTable: {fileID: 0}
+  cameraScript: {fileID: 0}
 --- !u!4 &1997021456
 Transform:
   m_ObjectHideFlags: 0

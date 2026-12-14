@@ -1,6 +1,6 @@
 # Good House 角色系统
 
-角色系统代码位于 `Assets/Scripts/CharacterSystem`；独立人物素材目录位于 `Assets/Arts/Characters`，其中包含两名 Microsoft Rocketbox 人物、男女各七个 FBX 动画、贴图、六个 URP `.mat` 材质及 MIT 许可。适配 Unity 2022.3.62f3c1。
+角色系统代码位于 `Assets/GoodHouseCharacters`；独立人物素材目录位于 `Assets/Arts/Characters`，其中包含两名 Microsoft Rocketbox 人物、男女各七个 FBX 动画、贴图、六个 URP `.mat` 材质及 MIT 许可。适配 Unity 2022.3.62f3c1。本地交付中两部分分别位于 `GoodHouseCharacters` 和 `Assets/Arts/Characters`。
 
 ## 打开演示
 
@@ -10,6 +10,10 @@
 4. 左上角依次点击 **Load example script**、**Enter script mode**、**Next time step**。第一次时间步让男女角色相向移动，第二次播放左右演示手势，第三次改变朝向和可见性。快速连续点击会排队。点击 **Exit and restore** 恢复演示前的原角色。
 
 ## 接口与数据格式
+
+按 `脚本表` 的资产组织方式，场景文件应在 `Assets/Demostrations/<场景名>/CharacterSystem/` 下分别保存 `InitializeTable.asset` 和 `CharacterScript.asset`。在 Unity 中分别使用 `Create > Good House > Character Initialize Table` 与 `Create > Good House > Character Script` 创建。前者的 `initialCharacters` 每项填 `modelId`、`objectId`、`position`、`eulerAngles`、`visible`；后者的 `steps` 每项填严格递增的 `index` 和 `commands`。每条命令填 `objectId`、`operation` 及其参数：`Move` 用 `vector` 作为世界目标点并用 `run` 选行走/奔跑，`Face` 用 `vector` 作为欧拉角，`PlayAnimation` 用 `animationId`，`SetVisible` 用 `visible`。同一角色在同一时间步最多一条命令。
+
+演示系统调用 `LoadScript(table, asset, out error)` 校验并加载两个资产，之后调用 `InitAsScript(out error)`，每步调用一次 `PerformScript()`，结束时调用 `ExitScript()`。相机系统可调用 `TryGetHeadPose(objectId, out position, out rotation)` 取得头骨世界位姿；输入管理系统可调用 `TrySetFacing(objectId, worldDirection)`，小于等于 55 度时转头，否则转动身体。该接口不取消正在进行的寻路；射线命中子物体时可调用 `TryGetFromHit(hitObject, out actor)` 反查角色。
 
 `CharacterCatalog` 将静态模型 ID `Male`、`Female` 映射到预制体、Animator、移动速度和支持的动画 ID。`CharacterSystem.TryCreate(CharacterSpawn, out actor, out error)` 以模型 ID 创建角色，并以独立的对象 ID 注册；`TryRemove(objectId)` 取消操作并销毁对象。`TryCreateBatch` 在批量创建前检查未知模型和重复对象 ID。`CharacterActor` 提供 `SetVisible`、`TryMoveTo`、`TryPlayAnimation`、`Face`、`CancelAction` 和 `TryGetHeadPose(out position, out rotation)`。头部接口返回世界坐标系下的头骨位置与朝向；Generic Rocketbox 模型使用 `Bip01 Head` 骨骼。
 

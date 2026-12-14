@@ -56,6 +56,8 @@ namespace GoodHouse.Characters
         private State beforeAnimation;
         private Vector3 destination;
         private bool run;
+        private Quaternion requestedHeadRotation;
+        private bool hasRequestedHeadRotation;
         private readonly Collider[] doorHits = new Collider[64];
 
         public void Initialize(string objectId, CharacterCatalog.Model definition, Vector3 position, Quaternion rotation, bool visible)
@@ -127,7 +129,35 @@ namespace GoodHouse.Characters
         public void Face(Vector3 eulerAngles)
         {
             CancelAction();
+            hasRequestedHeadRotation = false;
             transform.rotation = Quaternion.Euler(eulerAngles);
+        }
+
+        // A small turn uses the head bone; a larger turn rotates the whole actor.
+        // This does not cancel navigation or an in-progress animation.
+        public bool SetHeadAndBodyFacing(Vector3 worldDirection)
+        {
+            worldDirection.y = 0f;
+            if (worldDirection.sqrMagnitude < 0.0001f) return false;
+            var desired = Quaternion.LookRotation(worldDirection.normalized, Vector3.up);
+            float angle = Quaternion.Angle(transform.rotation, desired);
+            if (angle > 55f || head == null)
+            {
+                hasRequestedHeadRotation = false;
+                transform.rotation = desired;
+            }
+            else
+            {
+                requestedHeadRotation = desired;
+                hasRequestedHeadRotation = true;
+            }
+            return true;
+        }
+
+        private void LateUpdate()
+        {
+            if (hasRequestedHeadRotation && head != null)
+                head.rotation = Quaternion.RotateTowards(head.rotation, requestedHeadRotation, 180f * Time.deltaTime);
         }
 
         public void CancelAction()

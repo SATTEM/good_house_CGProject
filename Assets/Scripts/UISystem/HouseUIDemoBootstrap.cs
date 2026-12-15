@@ -40,7 +40,7 @@ namespace GoodHouse.UI
             BuildCanvas();
             InitializeCameraViewport();
             manager.DefinePresetIfMissing("overview", "StatePanel", "MainScreen", "OverviewPanel", "OverviewToggle");
-            manager.DefinePresetIfMissing("roam", "StatePanel", "WanderExitButton");
+            manager.DefinePreset("roam", "WanderExitButton");
             manager.DefinePresetIfMissing("presentation", "StatePanel", "MainScreen", "DemostratePanel");
             manager.PresetChanged += OnPresetChanged;
             manager.MetricsUpdated += OnMetricsUpdated;
@@ -137,6 +137,49 @@ namespace GoodHouse.UI
             return demo;
         }
 
+        [Serializable]
+        private sealed class DemoEntry
+        {
+            public string id;
+            public ScriptMetaInfo info;
+        }
+
+        [SerializeField, HideInInspector] private DemoEntry[] catalog = Array.Empty<DemoEntry>();
+
+#if UNITY_EDITOR
+        // Capture plain metadata in the build scene so players need no AssetDatabase.
+        internal void CollectDemoAssets()
+        {
+            const string root = "Assets/Demostrations";
+            var entries = new List<DemoEntry>();
+            if (UnityEditor.AssetDatabase.IsValidFolder(root))
+                foreach (string folder in UnityEditor.AssetDatabase.GetSubFolders(root))
+                {
+                    var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<ScriptableObject>(folder + "/Demostrate.asset");
+                    if (asset == null) continue;
+                    var info = JsonUtility.FromJson<ScriptMetaInfo>(JsonUtility.ToJson(asset));
+                    if (info == null) continue;
+                    entries.Add(new DemoEntry { id = Path.GetFileName(folder), info = info });
+                }
+            catalog = entries.ToArray();
+        }
+#endif
+
+        private Dictionary<string, ScriptMetaInfo> ReadDemoCatalog(DemostrationSystem demo)
+        {
+#if UNITY_EDITOR
+            CollectDemoAssets();
+#endif
+            if (catalog.Length == 0)
+            {
+                demo.FetchScriptInfos();
+                return demo.GetScriptInfos();
+            }
+            var infos = new Dictionary<string, ScriptMetaInfo>(StringComparer.Ordinal);
+            foreach (var entry in catalog) infos[entry.id] = entry.info;
+            return infos;
+        }
+
         private int RefreshDemoList()
         {
             if (demoContent == null) return 0;
@@ -146,16 +189,17 @@ namespace GoodHouse.UI
                 Destroy(child.gameObject);
             }
 
-            var demo = EnsureDemoSystem();
-            demo.FetchScriptInfos();
-            var infos = demo.GetScriptInfos();
+            var infos = ReadDemoCatalog(EnsureDemoSystem());
             var ids = new List<string>(infos.Keys);
             ids.Sort(StringComparer.Ordinal);
             var displayed = new HashSet<string>(StringComparer.Ordinal);
             int count = 0;
-            count += AddPlannedEntry("通风流程", ventilationScriptId, infos, displayed);
-            count += AddPlannedEntry("光伏发电流程", solarScriptId, infos, displayed);
-            count += AddPlannedEntry("火灾流程", fireScriptId, infos, displayed);
+            if (catalog.Length == 0)
+            {
+                count += AddPlannedEntry("通风流程", ventilationScriptId, infos, displayed);
+                count += AddPlannedEntry("光伏发电流程", solarScriptId, infos, displayed);
+                count += AddPlannedEntry("火灾流程", fireScriptId, infos, displayed);
+            }
             foreach (var id in ids)
             {
                 if (displayed.Contains(id)) continue;
@@ -165,7 +209,7 @@ namespace GoodHouse.UI
                     string.IsNullOrWhiteSpace(info.description) ? "脚本 ID：" + id : info.description, id);
                 count++;
             }
-            demoSummary.text = "选择流程 · 已接入 " + count + " 个脚本";
+            demoSummary.text = "选择流程 · 共 " + count + " 个演示场景";
             demoScroll.verticalNormalizedPosition = 1f;
             return count;
         }
@@ -222,8 +266,7 @@ namespace GoodHouse.UI
                 return;
             }
             var demo = EnsureDemoSystem();
-            demo.FetchScriptInfos();
-            if (!demo.GetScriptInfos().TryGetValue(scriptId, out var info) || info == null)
+            if (!ReadDemoCatalog(demo).TryGetValue(scriptId, out var info) || info == null)
             {
                 Tip("演示场景未找到：" + scriptId);
                 return;
@@ -242,6 +285,8 @@ namespace GoodHouse.UI
             demo.Terminate();
             presentationStep = -1;
             MainSystem.Instance.SwitchTo(SystemState.Demostrate);
+            // The current dispatcher indexes JSON only. Register the selected asset too.
+            demo.GetScriptInfos()[scriptId] = info;
             demo.LoadScript(scriptId);
             presentationScriptId = scriptId;
             presentationStep = 0;
@@ -401,7 +446,12 @@ namespace GoodHouse.UI
             manager.SetVisible("demo", false);
             if (previewCamera != null) previewCamera.rect = new Rect(0, 0, 1, 1);
             modeLabel.text = preset == "roam" ? "当前：漫游" : preset == "presentation" ? "当前：演示" : "当前：总览";
-            if (preset == "roam") timeLabel.text = "12:00";
+            if (preset == "roam")
+            {
+                manager.SetVisible("StatePanel", false);
+                manager.SetVisible("WanderExitButton", true);
+                timeLabel.text = "12:00";
+            }
             if (preset != "presentation") progressLabel.text = "";
             if (!ready) return;
             ReleaseOverview();
@@ -449,4 +499,18 @@ namespace GoodHouse.UI
             TextAt(label, r, .05f, .05f, .95f, .95f, 18, White, FontStyle.Bold, TextAnchor.MiddleCenter);
         }
     }
+
+#if UNITY_EDITOR
+    internal sealed class DemoCatalogBuildProcessor : UnityEditor.Build.IProcessSceneWithReport
+    {
+        public int callbackOrder => 0;
+        public void OnProcessScene(UnityEngine.SceneManagement.Scene scene, UnityEditor.Build.Reporting.BuildReport report)
+        {
+            if (report == null) return;
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var ui in root.GetComponentsInChildren<HouseUIDemoBootstrap>(true))
+                    ui.CollectDemoAssets();
+        }
+    }
+#endif
 }

@@ -17,6 +17,7 @@ namespace GoodHouse.Cameras
         private Coroutine motion;
         private Coroutine scriptRunner;
         private string bindId;
+        private string pendingRestoreId;
         private readonly RaycastHit[] obstacles = new RaycastHit[32];
         private readonly List<Renderer> suppressed = new List<Renderer>();
         private CharacterActor hiddenActor;
@@ -54,10 +55,18 @@ namespace GoodHouse.Cameras
 
         private void LateUpdate()
         {
-            if (pendingRoamBind && !scriptMode && Bind("Player")) pendingRoamBind = false;
-            if (bindId == null || mainCamera == null) return;
+            if (mainCamera == null || (bindId == null && pendingRestoreId == null && !pendingRoamBind)) return;
             var characters = MainSystem.Instance == null ? null :
                 MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character);
+            if (!scriptMode && (pendingRestoreId != null || pendingRoamBind))
+            {
+                // Never bind the temporary script actor with the same object ID.
+                if (characters == null || characters.IsScriptMode) return;
+                string requested = pendingRestoreId ?? "Player";
+                if (!Bind(requested) && !pendingRoamBind) pendingRestoreId = null;
+                return;
+            }
+            if (bindId == null) return;
             if (characters == null || !TryGetBindingPose(characters, bindId, out var position, out var rotation))
             {
                 Unbind();
@@ -155,10 +164,12 @@ namespace GoodHouse.Cameras
         {
             var characters = MainSystem.Instance == null ? null :
                 MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character);
-            if (mainCamera == null || characters == null ||
+            if (mainCamera == null || characters == null || string.IsNullOrEmpty(characterId) ||
+                (!scriptMode && characters.IsScriptMode) ||
                 !TryGetBindingPose(characters, characterId, out var position, out var rotation)) return false;
             StopMotion();
             pendingRoamBind = false;
+            pendingRestoreId = null;
             bindId = characterId;
             mainCamera.transform.SetPositionAndRotation(position, rotation);
             return true;
@@ -166,15 +177,15 @@ namespace GoodHouse.Cameras
 
         private bool TryGetBindingPose(CharacterSystem characters, string id, out Vector3 position, out Quaternion rotation)
         {
-            if (scriptMode || MainSystem.Instance.GetCurrentState() != SystemState.Wander)
-            {
-                RestoreRenderers();
-                return characters.TryGetHeadPose(id, out position, out rotation);
-            }
-
             position = Vector3.zero;
             rotation = Quaternion.identity;
             if (!characters.TryGet(id, out var actor) || actor == null) return false;
+            if (scriptMode || MainSystem.Instance.GetCurrentState() != SystemState.Wander)
+            {
+                if (!actor.TryGetEyePose(out position, out rotation)) return false;
+                SuppressActor(actor);
+                return true;
+            }
             // Keep the pivot independent of animated head roll and footfall.
             Vector3 pivot = actor.transform.position + Vector3.up * 1.48f;
             rotation = actor.ViewRotation;
@@ -195,17 +206,21 @@ namespace GoodHouse.Cameras
 
             // A wall can push the near plane into the avatar. Only undo our own overrides.
             if (hiddenActor != actor || distance > near + .55f) RestoreRenderers();
-            if (distance < near + .45f && hiddenActor == null)
-            {
-                hiddenActor = actor;
-                foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (renderer.forceRenderingOff) continue;
-                    suppressed.Add(renderer);
-                    renderer.forceRenderingOff = true;
-                }
-            }
+            if (distance < near + .45f) SuppressActor(actor);
             return true;
+        }
+
+        private void SuppressActor(CharacterActor actor)
+        {
+            if (hiddenActor == actor) return;
+            RestoreRenderers();
+            hiddenActor = actor;
+            foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.forceRenderingOff) continue;
+                suppressed.Add(renderer);
+                renderer.forceRenderingOff = true;
+            }
         }
 
         private void RestoreRenderers()
@@ -221,7 +236,7 @@ namespace GoodHouse.Cameras
         public void Unbind()
         {
             RestoreRenderers();
-            bindId = null;
+            bindId = pendingRestoreId = null;
             pendingRoamBind = false;
         }
 
@@ -258,7 +273,7 @@ namespace GoodHouse.Cameras
             { error = "Load a valid camera table and script first."; return false; }
             savedPosition = mainCamera.transform.position;
             savedRotation = mainCamera.transform.rotation;
-            savedBindId = bindId;
+            savedBindId = bindId ?? pendingRestoreId;
             savedPendingRoamBind = pendingRoamBind;
             Set(position, rotation);
             scriptMode = true;
@@ -283,7 +298,10 @@ namespace GoodHouse.Cameras
             scriptRunner = null;
             queuedSteps = 0;
             Set(savedPosition, savedRotation);
-            if (savedBindId != null) Bind(savedBindId);
+            if (savedBindId != null)
+            {
+                if (!Bind(savedBindId)) pendingRestoreId = savedBindId;
+            }
             else pendingRoamBind = savedPendingRoamBind;
         }
 
@@ -369,6 +387,7 @@ namespace GoodHouse.Cameras
         private void OnDestroy()
         {
             ExitScript();
+            Unbind();
             if (registered && MainSystem.Instance != null) MainSystem.Instance.UnregisterSubSystem(this);
         }
     }

@@ -91,6 +91,7 @@ public class InputSystem : MonoBehaviour, ISubSystem
     private void HandleMouseLook()
     {
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        if (!Input.GetMouseButton(1) || Input.GetMouseButton(0)) return;
         float x = Input.GetAxis("Mouse X");
         float y = Input.GetAxis("Mouse Y");
         if (x != 0f || y != 0f)
@@ -99,7 +100,8 @@ public class InputSystem : MonoBehaviour, ISubSystem
 
     private void HandleMouseClick()
     {
-        _isMouseDown = Input.GetMouseButtonDown(0);
+        _currentHit = default;
+        _isMouseDown = Input.GetMouseButtonDown(0) && !Input.GetMouseButton(1);
         _hasHit = false;
 
         if (!_isMouseDown) return;
@@ -154,17 +156,21 @@ public class InputSystem : MonoBehaviour, ISubSystem
                     _expectedTargetState = 1f; // 如果获取不到状态，默认期望开门
                 }
 
-                _mainActor.TryMoveTo(hit.collider.transform.position, false);
+                if (!_mainActor.TryMoveTo(hit.collider.transform.position, false))
+                {
+                    _pendingInteractId = null;
+                    _isClickMoving = false;
+                }
             }
         }
-        else if (((1 << hit.collider.gameObject.layer) & _floorLayerMask) != 0)
+        else if (hit.normal.y > .7f && ((1 << hit.collider.gameObject.layer) & _floorLayerMask) != 0)
         {
             // 【情况 B：点中了地板】
             _pendingInteractId = null;
             _isClickMoving = true;
 
             // 让角色寻路走到点击点
-            _mainActor.TryMoveTo(hit.point, false);
+            _isClickMoving = _mainActor.TryMoveTo(hit.point, false);
         }
     }
 
@@ -207,6 +213,11 @@ public class InputSystem : MonoBehaviour, ISubSystem
             // 检查是否进入了交互范围
             List<string> nearItems = interactSys.GetItemsInRange(_mainActor.transform.position, _interactRange, 2.0f);
 
+            if (!_isClickMoving && !nearItems.Contains(_pendingInteractId))
+            {
+                _pendingInteractId = null;
+                return;
+            }
             if (nearItems.Contains(_pendingInteractId))
             {
                 // 强制执行交互

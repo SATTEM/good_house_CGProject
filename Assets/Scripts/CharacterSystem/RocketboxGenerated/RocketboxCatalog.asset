@@ -20,7 +20,7 @@ MonoBehaviour:
       type: 2}
     idleState: Idle
     walkState: Walk
-    runState: Walk
+    runState: Run
     walkSpeed: 1.5
     runSpeed: 3
     animations:
@@ -56,7 +56,7 @@ MonoBehaviour:
       type: 2}
     idleState: Idle
     walkState: Walk
-    runState: Walk
+    runState: Run
     walkSpeed: 1.5
     runSpeed: 3
     animations:

@@ -20,3 +20,4 @@
 *.asset     text merge=unityyamlmerge eol=lf
 *.prefab    text merge=unityyamlmerge eol=lf
 *.unity     text merge=unityyamlmerge eol=lf
+Assets/Settings/Terrain.asset -text -eol

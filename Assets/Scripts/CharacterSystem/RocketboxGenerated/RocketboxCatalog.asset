@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 859665c16a52ba84baec91c827ab45d6, type: 3}
+  m_Name: RocketboxCatalog
+  m_EditorClassIdentifier: 
+  models:
+  - modelId: Male
+    prefab: {fileID: 4550154318627349078, guid: 3047d7366787d584f8b315b19e4805be,
+      type: 3}
+    animatorController: {fileID: 9100000, guid: 369a4fc7569fdca41bb77defd414cefd,
+      type: 2}
+    idleState: Idle
+    walkState: Walk
+    runState: Walk
+    walkSpeed: 1.5
+    runSpeed: 3
+    animations:
+    - id: SitIdle
+      stateName: SitIdle
+      clip: {fileID: 1827226128182048838, guid: 1028a8136b344bd4949f22f4abfbecb2,
+        type: 3}
+      duration: 36.100002
+    - id: SitDown
+      stateName: SitDown
+      clip: {fileID: 1827226128182048838, guid: cc3fd712a5d94b598f4d11a8096e5f30,
+        type: 3}
+      duration: 2.9
+    - id: StandUp
+      stateName: StandUp
+      clip: {fileID: 1827226128182048838, guid: cfe7498caee64d90b44c986377cb2e03,
+        type: 3}
+      duration: 2.5000002
+    - id: PresentationLeft_PointCandidate
+      stateName: PresentationLeft_PointCandidate
+      clip: {fileID: 1827226128182048838, guid: e7b8d05f33c24024a50fee1fa3a81cf1,
+        type: 3}
+      duration: 22.366669
+    - id: PresentationRight_PointCandidate
+      stateName: PresentationRight_PointCandidate
+      clip: {fileID: 1827226128182048838, guid: 1809a6ed584b482388ae41b5a6202e08,
+        type: 3}
+      duration: 25.1
+  - modelId: Female
+    prefab: {fileID: 6972568939080988314, guid: c544c6b16bc9c954f905c2d1e1a5785a,
+      type: 3}
+    animatorController: {fileID: 9100000, guid: 40acc4ecd9ee51745bc98f134f94039b,
+      type: 2}
+    idleState: Idle
+    walkState: Walk
+    runState: Walk
+    walkSpeed: 1.5
+    runSpeed: 3
+    animations:
+    - id: SitIdle
+      stateName: SitIdle
+      clip: {fileID: 1827226128182048838, guid: abd9a73ed6894e6c81dc6a15751642e1,
+        type: 3}
+      duration: 33.233334
+    - id: SitDown
+      stateName: SitDown
+      clip: {fileID: 1827226128182048838, guid: 2c68503ef6ae4fa28926adea87980739,
+        type: 3}
+      duration: 4.9
+    - id: StandUp
+      stateName: StandUp
+      clip: {fileID: 1827226128182048838, guid: dd5a099fb17f470486778a954ccf1443,
+        type: 3}
+      duration: 3.3333335
+    - id: PresentationLeft_PointCandidate
+      stateName: PresentationLeft_PointCandidate
+      clip: {fileID: 1827226128182048838, guid: 6cf5bb15a02e4b1098027b4c9c2dc8a6,
+        type: 3}
+      duration: 16
+    - id: PresentationRight_PointCandidate
+      stateName: PresentationRight_PointCandidate
+      clip: {fileID: 1827226128182048838, guid: 3cd38a005dbe4c93816f08a5a469f04b,
+        type: 3}
+      duration: 14.166667

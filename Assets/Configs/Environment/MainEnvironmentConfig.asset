@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02fac0e62d9986a466f1774c06ac7cd5, type: 3}
+  m_Name: MainEnvironmentConfig
+  m_EditorClassIdentifier: 
+  environmentRootName: Environment
+  entries:
+  - objectID: 0
+    objectName: DirectionalLight
+    isEnabled: 1
+  - objectID: 1
+    objectName: Weather
+    isEnabled: 1
+  defaultState:
+    timeOfDay: 13.5
+    directionalLight:
+      azimuth: 150
+      elevation: 42
+      intensity: 1.2
+      lightColor: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
+      useAutoColorTemperature: 1
+    weather:
+      globalTemperature: 26
+      windSpeed: 2.5
+      windDirection: {x: 1, y: 0, z: 0}
+      humidity: 55
+      ambientNoiseDb: 42
+      pm25: 25
+      aqi: 36
+      rainfall: 0
+      cloudiness: 0.15
+  defaultTransitionDuration: 1.5
+  defaultOverlapPolicy: 0
+  defaultExteriorWallInsulation: 0.65
+  defaultInteriorWallInsulation: 0.45
+  scanlineGridResolution: 0.25
+  precomputeGlobalTemperatures:
+  - 10
+  - 20
+  - 26
+  - 35

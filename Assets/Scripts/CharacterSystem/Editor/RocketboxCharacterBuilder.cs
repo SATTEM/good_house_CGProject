@@ -85,6 +85,7 @@ namespace GoodHouse.Characters.Editor
             root.SetActive(true);
             string prefabPath = Generated + "/" + id + ".prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+           
             Object.DestroyImmediate(root);
             return new CharacterCatalog.Model
             {

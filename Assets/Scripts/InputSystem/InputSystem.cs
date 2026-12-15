@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.AI;
 using GoodHouse.Characters; // 引入角色系统命名空间
 
 [DefaultExecutionOrder(-50)]
@@ -28,7 +29,7 @@ public class InputSystem : MonoBehaviour, ISubSystem
     // 角色与交互状态缓存
     private CharacterActor _mainActor;
     private string _pendingInteractId = null;
-    private float _expectedTargetState = 0f; // 记录玩家的期望目标状态（0表示想关门，1表示想开门）
+    private float _expectedTargetState = 0f;
     private float _checkTimer = 0f;
     private float _checkInterval = 0.2f;
 
@@ -55,7 +56,6 @@ public class InputSystem : MonoBehaviour, ISubSystem
     public void OnSystemStateChange(SystemState newState)
     {
         _currentState = newState;
-        // 切换状态时，清空所有待办任务和移动锁
         _pendingInteractId = null;
         _isClickMoving = false;
     }
@@ -77,7 +77,6 @@ public class InputSystem : MonoBehaviour, ISubSystem
             var charSys = MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character);
             if (charSys != null)
             {
-                // 通过约定的 ID 获取主控角色
                 if (!charSys.TryGet(_mainCharacterId, out _mainActor)) return;
             }
             else return;
@@ -124,28 +123,27 @@ public class InputSystem : MonoBehaviour, ISubSystem
         var interactSys = MainSystem.Instance.GetSubSystem<InteractSystem>(SubSystemType.Interact);
         if (interactSys == null || _mainActor == null) return;
 
-        // 获取射线打中的是否是可交互物件
+        Debug.Log($"[Input] hit={hit.collider.name}, parent={hit.collider.transform.parent?.name}, layer={LayerMask.LayerToName(hit.collider.gameObject.layer)}");
+
         string itemId = interactSys.GetItem(hit);
+
+        Debug.Log($"[Input] itemId={itemId ?? "null"}, dist={Vector3.Distance(_mainActor.transform.position, hit.point):F2}");
 
         if (!string.IsNullOrEmpty(itemId))
         {
-            // 【情况 A：点中了可交互物体】
-            float distance = Vector3.Distance(_mainActor.transform.position, hit.collider.transform.position);
+            float distance = Vector3.Distance(_mainActor.transform.position, hit.point);
 
             if (distance <= _interactRange)
             {
-                // 在范围内：直接交互
                 interactSys.Apply(Command.Switch, new List<string> { itemId });
                 _pendingInteractId = null;
                 _isClickMoving = false;
             }
             else
             {
-                // 不在范围内：记录任务，让角色走过去
                 _pendingInteractId = itemId;
                 _isClickMoving = true;
 
-                // 记录点击瞬间门的状态。如果是开(1)，期望变关(0)；如果是关(0)，期望变开(1)
                 var states = interactSys.GetItemState(itemId);
                 if (states != null && states.ContainsKey("switch_state"))
                 {
@@ -153,11 +151,23 @@ public class InputSystem : MonoBehaviour, ISubSystem
                 }
                 else
                 {
-                    _expectedTargetState = 1f; // 如果获取不到状态，默认期望开门
+                    _expectedTargetState = 1f;
                 }
 
-                if (!_mainActor.TryMoveTo(hit.collider.transform.position, false))
+                Vector3 moveTarget;
+                if (!TryResolveInteractMoveTarget(hit, out moveTarget))
                 {
+                    Debug.LogWarning($"[Input] {itemId} 附近没有可达 NavMesh，取消寻路");
+                    _pendingInteractId = null;
+                    _isClickMoving = false;
+                    return;
+                }
+
+                Debug.Log($"[Input] MoveTo interact target={itemId}, moveTarget={moveTarget}");
+
+                if (!_mainActor.TryMoveTo(moveTarget, false))
+                {
+                    Debug.LogWarning($"[Input] TryMoveTo 失败，目标={moveTarget}");
                     _pendingInteractId = null;
                     _isClickMoving = false;
                 }
@@ -165,13 +175,71 @@ public class InputSystem : MonoBehaviour, ISubSystem
         }
         else if (hit.normal.y > .7f && ((1 << hit.collider.gameObject.layer) & _floorLayerMask) != 0)
         {
-            // 【情况 B：点中了地板】
             _pendingInteractId = null;
             _isClickMoving = true;
 
-            // 让角色寻路走到点击点
-            _isClickMoving = _mainActor.TryMoveTo(hit.point, false);
+            Vector3 floorTarget = hit.point;
+
+            if (NavMesh.SamplePosition(floorTarget, out NavMeshHit floorNavHit, 2f, NavMesh.AllAreas))
+            {
+                floorTarget = floorNavHit.position;
+            }
+
+            bool ok = _mainActor.TryMoveTo(floorTarget, false);
+            _isClickMoving = ok;
+
+            var agent = _mainActor.GetComponent<NavMeshAgent>();
+            Debug.Log($"[Input] Floor TryMoveTo ok={ok}, hitPoint={hit.point}, moveTarget={floorTarget}, actorPos={_mainActor.transform.position}, isOnNavMesh={(agent != null && agent.isOnNavMesh)}");
         }
+    }
+
+    /// <summary>
+    /// 计算可交互物体的近距离寻路目标：
+    /// 1. 优先使用物体下的 InteractPoint；
+    /// 2. 没有则向下射线找门窗正下方地面；
+    /// 3. 最后小半径采样 NavMesh，避免吸附到太远处。
+    /// </summary>
+    private bool TryResolveInteractMoveTarget(RaycastHit hit, out Vector3 target)
+    {
+        target = hit.point;
+
+        var baseInteractable = hit.collider.GetComponentInParent<InteractableBase>();
+        if (baseInteractable != null)
+        {
+            Transform interactPoint = baseInteractable.transform.Find("InteractPoint");
+            if (interactPoint != null)
+            {
+                target = interactPoint.position;
+
+                if (NavMesh.SamplePosition(target, out NavMeshHit ipHit, 1.0f, NavMesh.AllAreas))
+                {
+                    target = ipHit.position;
+                }
+                return true;
+            }
+
+            // 没有 InteractPoint：从命中点向下找地面
+            Ray downRay = new Ray(hit.point + Vector3.up * 0.2f, Vector3.down);
+            if (Physics.Raycast(downRay, out RaycastHit groundHit, 6f, _floorLayerMask, QueryTriggerInteraction.Ignore))
+            {
+                Vector3 groundCandidate = groundHit.point;
+
+                if (NavMesh.SamplePosition(groundCandidate, out NavMeshHit groundNavHit, 1.2f, NavMesh.AllAreas))
+                {
+                    target = groundNavHit.position;
+                    return true;
+                }
+            }
+        }
+
+        // 兜底：对命中点小半径采样，不要用 4 米大半径
+        if (NavMesh.SamplePosition(hit.point, out NavMeshHit rawHit, 1.5f, NavMesh.AllAreas))
+        {
+            target = rawHit.position;
+            return true;
+        }
+
+        return false;
     }
 
     private void CheckPendingInteraction()
@@ -182,26 +250,43 @@ public class InputSystem : MonoBehaviour, ISubSystem
         if (_checkTimer < _checkInterval) return;
         _checkTimer = 0f;
 
-        // 如果角色停止了移动（到达地板点，或者寻路失败）
+        var interactSys = MainSystem.Instance.GetSubSystem<InteractSystem>(SubSystemType.Interact);
+        if (interactSys == null) return;
+
+        // 触发半径恢复为 _interactRange，不再强制放大到 3 米
+        float triggerRadius = _interactRange;
+        float stopCheckRadius = triggerRadius;
+        float checkHeight = 5.0f;
+
         if (!_mainActor.IsBusy)
         {
             _isClickMoving = false;
-            if (string.IsNullOrEmpty(_pendingInteractId)) return;
+
+            if (!string.IsNullOrEmpty(_pendingInteractId))
+            {
+                List<string> nearItemsWhenStopped = interactSys.GetItemsInRange(
+                    _mainActor.transform.position, stopCheckRadius, checkHeight);
+
+                if (!nearItemsWhenStopped.Contains(_pendingInteractId))
+                {
+                    Debug.Log($"[Input] 寻路结束但未进入范围，放弃交互 {_pendingInteractId}, actorPos={_mainActor.transform.position}");
+                    _pendingInteractId = null;
+                    return;
+                }
+            }
+            else
+            {
+                return;
+            }
         }
 
-        // 如果带有交互任务，检查距离和状态
         if (!string.IsNullOrEmpty(_pendingInteractId))
         {
-            var interactSys = MainSystem.Instance.GetSubSystem<InteractSystem>(SubSystemType.Interact);
-            if (interactSys == null) return;
-
-            // 【防双重开门/远距离关门】：获取当前状态，判断是否和期望一致
             var states = interactSys.GetItemState(_pendingInteractId);
             if (states != null && states.ContainsKey("switch_state"))
             {
                 float currentState = states["switch_state"];
 
-                // 如果当前状态 == 期望状态（说明角色走过去的过程中，门已经被角色系统 ICharacterDoor 自动改变了）
                 if (currentState == _expectedTargetState)
                 {
                     _pendingInteractId = null;
@@ -210,21 +295,16 @@ public class InputSystem : MonoBehaviour, ISubSystem
                 }
             }
 
-            // 检查是否进入了交互范围
-            List<string> nearItems = interactSys.GetItemsInRange(_mainActor.transform.position, _interactRange, 2.0f);
+            List<string> nearItems = interactSys.GetItemsInRange(
+                _mainActor.transform.position, triggerRadius, checkHeight);
 
-            if (!_isClickMoving && !nearItems.Contains(_pendingInteractId))
-            {
-                _pendingInteractId = null;
-                return;
-            }
             if (nearItems.Contains(_pendingInteractId))
             {
-                // 强制执行交互
+                Debug.Log($"[Input] 进入交互范围，执行 {_pendingInteractId}");
+
                 interactSys.Apply(Command.Switch, new List<string> { _pendingInteractId });
                 _pendingInteractId = null;
 
-                // 强制打断寻路，停在原地
                 _mainActor.CancelAction();
                 _isClickMoving = false;
             }
@@ -240,7 +320,6 @@ public class InputSystem : MonoBehaviour, ISubSystem
         float vertical = Input.GetAxisRaw("Vertical");
         Vector2 input = new Vector2(horizontal, vertical).normalized;
 
-        // 如果用键盘移动，自动打断点击寻路
         if (input.magnitude > 0.1f && _isClickMoving)
         {
             _isClickMoving = false;

@@ -7036,6 +7036,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1412398666}
     m_Modifications:
+    - target: {fileID: 6677225314623144, guid: f33c688854d802d47807d61b17b36ead, type: 3}
+      propertyPath: switch_state
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6993743414446615182, guid: f33c688854d802d47807d61b17b36ead,
         type: 3}
       propertyPath: m_Name
@@ -7550,6 +7554,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f59407a42b4499282e89c1fb883b39d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  presentationScriptId: 
+  ventilationScriptId: Ventilation
+  solarScriptId: Solar
+  fireScriptId: Demo01
 --- !u!1001 &1624088956
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -8895,24 +8903,6 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!114 &1997021458
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1997021453}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aba32ab84c2b4c2595f73916d5ed2b5a, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  mainCamera: {fileID: 1997021455}
-  stands:
-  - {fileID: 11400000, guid: 7cb0c670b2de4dc6863a44c5a7529ce1, type: 2}
-  - {fileID: 11400000, guid: f1ca693bb04a4f2dae0c75fb9fbb7624, type: 2}
-  initializeTable: {fileID: 0}
-  cameraScript: {fileID: 0}
 --- !u!4 &1997021456
 Transform:
   m_ObjectHideFlags: 0
@@ -8972,6 +8962,24 @@ MonoBehaviour:
     m_MipBias: 0
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
+--- !u!114 &1997021458
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1997021453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aba32ab84c2b4c2595f73916d5ed2b5a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  mainCamera: {fileID: 1997021455}
+  stands:
+  - {fileID: 11400000, guid: 7cb0c670b2de4dc6863a44c5a7529ce1, type: 2}
+  - {fileID: 11400000, guid: f1ca693bb04a4f2dae0c75fb9fbb7624, type: 2}
+  initializeTable: {fileID: 0}
+  cameraScript: {fileID: 0}
 --- !u!1 &2025957509
 GameObject:
   m_ObjectHideFlags: 0

@@ -8908,7 +8908,9 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   mainCamera: {fileID: 1997021455}
-  stands: []
+  stands:
+  - {fileID: 11400000, guid: 7cb0c670b2de4dc6863a44c5a7529ce1, type: 2}
+  - {fileID: 11400000, guid: f1ca693bb04a4f2dae0c75fb9fbb7624, type: 2}
   initializeTable: {fileID: 0}
   cameraScript: {fileID: 0}
 --- !u!4 &1997021456

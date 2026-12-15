@@ -20,6 +20,49 @@ namespace GoodHouse.Characters
         private int queuedSteps;
         private bool scriptMode;
         private bool registered;
+        private NavMeshData runtimeMesh;
+        private NavMeshDataInstance runtimeInstance;
+        private bool walkingManually;
+
+        // HouseMain provides terrain and static colliders but may not have a baked mesh.
+        private void EnsureNavigation()
+        {
+            if (runtimeMesh != null || roamingPlayer == null || string.IsNullOrEmpty(roamingPlayer.objectId) ||
+                NavMesh.GetSettingsCount() == 0 || NavMesh.CalculateTriangulation().vertices.Length != 0) return;
+            var layer = LayerMask.GetMask("StaticCollider");
+            if (layer == 0) return;
+            var bounds = new Bounds(roamingPlayer.position, new Vector3(64f, 12f, 64f));
+            var sources = new List<NavMeshBuildSource>();
+            NavMeshBuilder.CollectSources(bounds, layer, NavMeshCollectGeometry.PhysicsColliders, 0,
+                new List<NavMeshBuildMarkup>(), sources);
+            sources.RemoveAll(source => source.component != null &&
+                (source.component.GetComponentInParent<Door>() != null ||
+                 source.component.GetComponentInParent<Gate>() != null));
+            if (sources.Count == 0) return;
+            var settings = NavMesh.GetSettingsByIndex(0);
+            settings.agentRadius = 0.3f;
+            settings.agentHeight = 1.8f;
+            settings.overrideVoxelSize = true;
+            settings.voxelSize = 0.08f;
+            runtimeMesh = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            if (runtimeMesh != null) runtimeInstance = NavMesh.AddNavMeshData(runtimeMesh);
+        }
+
+        private void Update()
+        {
+            if (!registered || scriptMode || MainSystem.Instance == null ||
+                MainSystem.Instance.GetCurrentState() != SystemState.Wander ||
+                InputSystem.Instance == null || roamingPlayer == null || string.IsNullOrEmpty(roamingPlayer.objectId) ||
+                !TryGet(roamingPlayer.objectId, out var player) || player == null) return;
+            var input = InputSystem.Instance.GetMoveInput();
+            if (input.sqrMagnitude > 0.001f)
+                walkingManually = player.MoveManually(input);
+            else if (walkingManually)
+            {
+                player.EndManualMove();
+                walkingManually = false;
+            }
+        }
 
         public bool IsScriptMode { get { return scriptMode; } }
         public bool IsStepRunning { get { return scriptRunner != null; } }
@@ -34,6 +77,7 @@ namespace GoodHouse.Characters
             if (MainSystem.Instance != null &&
                 MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character) == null)
             {
+                EnsureNavigation();
                 MainSystem.Instance.RegisterSubSystem(this);
                 registered = true;
             }
@@ -47,8 +91,18 @@ namespace GoodHouse.Characters
         public void OnSystemStateChange(SystemState newState)
         {
             if (newState != SystemState.Demostrate && scriptMode) ExitScript();
-            if (newState != SystemState.Wander || roamingPlayer == null ||
-                actors.ContainsKey(roamingPlayer.objectId)) return;
+            if (roamingPlayer == null || string.IsNullOrEmpty(roamingPlayer.objectId)) return;
+            if (TryGet(roamingPlayer.objectId, out var player))
+            {
+                if (newState != SystemState.Wander && !scriptMode && player != null)
+                {
+                    player.CancelAction();
+                    player.EndManualMove();
+                    walkingManually = false;
+                }
+                return;
+            }
+            if (newState != SystemState.Wander) return;
             if (!TryCreate(roamingPlayer, out _, out var error))
                 Debug.LogWarning("Could not create roaming player: " + error, this);
         }
@@ -322,6 +376,8 @@ namespace GoodHouse.Characters
         {
             if (scriptMode) ExitScript();
             if (registered && MainSystem.Instance != null) MainSystem.Instance.UnregisterSubSystem(this);
+            if (runtimeInstance.valid) runtimeInstance.Remove();
+            if (runtimeMesh != null) Destroy(runtimeMesh);
         }
     }
 }

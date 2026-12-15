@@ -22,6 +22,7 @@ namespace GoodHouse.Characters.Editor
             }
 
             var source = new GameObject("Demo Character");
+            source.SetActive(false);
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Body";
             body.transform.SetParent(source.transform, false);
@@ -34,8 +35,9 @@ namespace GoodHouse.Characters.Editor
             arm.transform.localScale = new Vector3(0.25f, 0.8f, 0.25f);
             Object.DestroyImmediate(arm.GetComponent<Collider>());
             source.AddComponent<Animator>();
-            source.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            source.AddComponent<UnityEngine.AI.NavMeshAgent>().enabled = false;
             source.AddComponent<CharacterActor>();
+            source.SetActive(true);
             var prefab = PrefabUtility.SaveAsPrefabAsset(source, Generated + "/DemoCharacter.prefab");
             Object.DestroyImmediate(source);
 

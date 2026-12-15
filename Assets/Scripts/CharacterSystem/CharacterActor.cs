@@ -34,6 +34,8 @@ namespace GoodHouse.Characters
             internal float animationRemaining;
             internal Action<bool> callback;
             internal State beforeAnimation;
+            internal float requestedYaw, currentYaw;
+            internal bool turningHead;
         }
 
         public string ObjectId { get; private set; }
@@ -78,6 +80,7 @@ namespace GoodHouse.Characters
             renderers = GetComponentsInChildren<Renderer>(true);
             agent.speed = model.walkSpeed;
             agent.updateRotation = true;
+            TryEnableNavMeshAgent();
             if (animator != null)
             {
                 if (model.animatorController != null) animator.runtimeAnimatorController = model.animatorController;
@@ -113,10 +116,29 @@ namespace GoodHouse.Characters
         // complete path was found and reached after doors had time to open.
         public bool TryMoveTo(Vector3 target, bool shouldRun, Action<bool> onComplete = null)
         {
-            if (!agent.isOnNavMesh) return false;
+            if (!TryEnableNavMeshAgent()) return false;
             CancelAction();
             StartMove(target, shouldRun, onComplete);
             return true;
+        }
+
+        private bool TryEnableNavMeshAgent()
+        {
+            if (agent == null) return false;
+            if (agent.enabled) return agent.isOnNavMesh;
+
+            var filter = new NavMeshQueryFilter
+            {
+                agentTypeID = agent.agentTypeID,
+                areaMask = agent.areaMask
+            };
+            if (!NavMesh.SamplePosition(transform.position, out var hit, 0.5f, filter)) return false;
+
+            transform.position = hit.position;
+            agent.enabled = true;
+            if (agent.isOnNavMesh) return true;
+            agent.enabled = false;
+            return false;
         }
 
         public bool TryPlayAnimation(string id, Action<bool> onComplete = null)
@@ -129,8 +151,33 @@ namespace GoodHouse.Characters
             return true;
         }
 
+        internal bool MoveManually(Vector2 input)
+        {
+            if (!TryEnableNavMeshAgent()) return false;
+            if (IsBusy) CancelAction();
+            var yaw = Quaternion.Euler(0f, transform.eulerAngles.y + currentHeadYaw, 0f);
+            var direction = yaw * new Vector3(input.x, 0f, input.y);
+            OpenNearbyDoors();
+            agent.Move(direction * (model.walkSpeed * Time.deltaTime));
+            PlayState(model.walkState);
+            return true;
+        }
+
+        internal void EndManualMove()
+        {
+            if (!IsBusy) PlayState(model.idleState);
+        }
+
         public void Face(Vector3 eulerAngles)
         {
+            // The current input adapter sends body yaw + one mouse delta.
+            if (ObjectId == "Player" && MainSystem.Instance != null &&
+                MainSystem.Instance.GetCurrentState() == SystemState.Wander)
+            {
+                float yaw = eulerAngles.y + (hasRequestedHeadRotation ? requestedHeadYaw : 0f);
+                SetHeadAndBodyFacing(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward);
+                return;
+            }
             CancelAction();
             hasRequestedHeadRotation = false;
             currentHeadYaw = 0f;
@@ -294,6 +341,7 @@ namespace GoodHouse.Characters
                 visible = IsVisible, kind = kind, destination = destination,
                 run = run, animationId = animationId, animationRemaining = animationRemaining,
                 callback = completion, beforeAnimation = beforeAnimation,
+                requestedYaw = requestedHeadYaw, currentYaw = currentHeadYaw, turningHead = hasRequestedHeadRotation,
                 animatorSpeed = animator != null ? animator.speed : 1f
             };
             if (animator != null && animator.runtimeAnimatorController != null)
@@ -313,8 +361,9 @@ namespace GoodHouse.Characters
         private void RestoreState(State state)
         {
             if (state == null) return;
-            hasRequestedHeadRotation = false;
-            currentHeadYaw = 0f;
+            hasRequestedHeadRotation = state.turningHead;
+            currentHeadYaw = state.currentYaw;
+            requestedHeadYaw = state.requestedYaw;
             if (agent != null && agent.isOnNavMesh) agent.Warp(state.position);
             transform.SetPositionAndRotation(state.position, state.rotation);
             SetVisible(state.visible);
@@ -355,8 +404,19 @@ namespace GoodHouse.Characters
         private void OpenDoors(int count)
         {
             for (int i = 0; i < count; ++i)
-                foreach (var behaviour in doorHits[i].GetComponents<MonoBehaviour>())
-                    if (behaviour is ICharacterDoor door) door.OpenForCharacter(this);
+            {
+                var hit = doorHits[i];
+                var adapter = hit.GetComponentInParent<ICharacterDoor>();
+                if (adapter != null) { adapter.OpenForCharacter(this); continue; }
+                var service = InteractSystem.Instance;
+                var item = hit.GetComponentInParent<InteractableBase>();
+                if (service == null || (!(item is Door) && !(item is Gate))) continue;
+                var id = item.GetID();
+                if (string.IsNullOrEmpty(id)) continue;
+                var state = service.GetItemState(id);
+                if (state != null && state.TryGetValue("switch_state", out var opened) && opened == 0f)
+                    service.Apply(Command.Switch, new System.Collections.Generic.List<string> { id });
+            }
         }
 
         private bool HasState(string state)

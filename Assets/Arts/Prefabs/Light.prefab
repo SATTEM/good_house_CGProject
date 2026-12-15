@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 4319613986652375489}
   - component: {fileID: 8282116407354689702}
   - component: {fileID: 6432458227088134917}
-  m_Layer: 16
+  m_Layer: 17
   m_Name: Lighting
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -184,7 +184,7 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}
       propertyPath: m_Layer
-      value: 16
+      value: 17
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}
@@ -194,7 +194,7 @@ PrefabInstance:
     - target: {fileID: 5659837455532079871, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}
       propertyPath: m_Layer
-      value: 16
+      value: 17
       objectReference: {fileID: 0}
     - target: {fileID: 5659837455532079871, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}
@@ -204,7 +204,7 @@ PrefabInstance:
     - target: {fileID: 5802536801765590024, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}
       propertyPath: m_Layer
-      value: 16
+      value: 17
       objectReference: {fileID: 0}
     - target: {fileID: 5802536801765590024, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}
@@ -214,7 +214,7 @@ PrefabInstance:
     - target: {fileID: 7078026897510947886, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}
       propertyPath: m_Layer
-      value: 16
+      value: 17
       objectReference: {fileID: 0}
     - target: {fileID: 7078026897510947886, guid: d591d5e355a03834fa435bf7b2cc70c4,
         type: 3}

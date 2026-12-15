@@ -21,8 +21,8 @@ MonoBehaviour:
     idleState: Idle
     walkState: Walk
     runState: Run
-    walkSpeed: 2
-    runSpeed: 3
+    walkSpeed: 2.5
+    runSpeed: 5.5
     animations:
     - id: SitIdle
       stateName: SitIdle
@@ -57,8 +57,8 @@ MonoBehaviour:
     idleState: Idle
     walkState: Walk
     runState: Run
-    walkSpeed: 2
-    runSpeed: 3
+    walkSpeed: 2.5
+    runSpeed: 5.5
     animations:
     - id: SitIdle
       stateName: SitIdle

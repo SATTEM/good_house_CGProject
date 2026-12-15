@@ -238,23 +238,44 @@ namespace GoodHouse.Characters
             return true;
         }
 
-        internal bool MoveManually(Vector2 input)
+        internal bool MoveManually(Vector2 input, bool is_running = false)
         {
             if (!TryEnableNavMeshAgent()) return false;
             if (IsBusy) CancelAction();
+
+            run = is_running;
             followAfterMove = false;
             manualMove = true;
             AlignBodyToView();
+
+            float speed = run ? model.runSpeed : model.walkSpeed;
             var direction = Quaternion.Euler(0f, viewYaw, 0f) * new Vector3(input.x, 0f, input.y);
+
             OpenNearbyDoors();
-            agent.Move(direction * (model.walkSpeed * Time.deltaTime));
-            PlayState(model.walkState);
+            agent.Move(direction * (speed * Time.deltaTime));
+
+            bool hasRunState = run && HasState(model.runState);
+            locomotionState = hasRunState ? model.runState : model.walkState;
+            PlayState(locomotionState);
+
+            if (animator != null)
+            {
+                if (hasRunState)
+                    animator.speed = 1f; // Run 有自己的 clip，不加速
+                else if (run)
+                    animator.speed = Mathf.Max(1f, model.runSpeed / Mathf.Max(0.1f, model.walkSpeed));
+                else
+                    animator.speed = 1f;
+            }
+
             return true;
         }
 
         internal void EndManualMove()
         {
             manualMove = false;
+            run = false;
+            if (animator != null) animator.speed = 1f;
             if (!IsBusy) PlayState(model.idleState);
         }
 
@@ -316,11 +337,14 @@ namespace GoodHouse.Characters
                     Vector3 anchor = transform.TransformPoint(rootAnchor);
                     anchor.y = motionRoot.position.y;
                     motionRoot.position = anchor;
-                    if (kind == ActionKind.Move && run && model.runState == "Run" &&
-                        hash == Animator.StringToHash(model.runState) && spine != null)
+                    if ((kind == ActionKind.Move || manualMove) && run && model.runState == "Run" &&
+                            hash == Animator.StringToHash(model.runState) && spine != null)
                     {
+                        float phaseSpeed = manualMove
+                            ? (run ? model.runSpeed : model.walkSpeed)
+                            : agent.velocity.magnitude;
                         // Run uses the idle clip as a neutral pose, not a sped-up walk.
-                        runPhase = Mathf.Repeat(runPhase + agent.velocity.magnitude * Time.deltaTime *
+                        runPhase = Mathf.Repeat(runPhase + phaseSpeed * Time.deltaTime *
                             (2f * Mathf.PI / 2.05f), 2f * Mathf.PI);
                         motionRoot.position += Vector3.up * (.045f * Mathf.Cos(2f * runPhase) - .065f);
                         spine.rotation = Quaternion.AngleAxis(10f, transform.right) * spine.rotation;

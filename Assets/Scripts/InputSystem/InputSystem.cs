@@ -184,14 +184,22 @@ public class InputSystem : MonoBehaviour, ISubSystem
             {
                 floorTarget = floorNavHit.position;
             }
-
-            bool ok = _mainActor.TryMoveTo(floorTarget, false);
+            bool is_running = IsRunPressed();
+            bool ok = _mainActor.TryMoveTo(floorTarget, is_running);
             _isClickMoving = ok;
 
             var agent = _mainActor.GetComponent<NavMeshAgent>();
             Debug.Log($"[Input] Floor TryMoveTo ok={ok}, hitPoint={hit.point}, moveTarget={floorTarget}, actorPos={_mainActor.transform.position}, isOnNavMesh={(agent != null && agent.isOnNavMesh)}");
         }
     }
+
+
+    public bool IsRunPressed()
+    {
+        if (_currentState != SystemState.Wander) return false;
+        return Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+    }
+
 
     /// <summary>
     /// 计算可交互物体的近距离寻路目标：

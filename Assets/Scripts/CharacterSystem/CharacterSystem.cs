@@ -56,7 +56,7 @@ namespace GoodHouse.Characters
                 !TryGet(roamingPlayer.objectId, out var player) || player == null) return;
             var input = InputSystem.Instance.GetMoveInput();
             if (input.sqrMagnitude > 0.001f)
-                walkingManually = player.MoveManually(input);
+                walkingManually = player.MoveManually(input, InputSystem.Instance.IsRunPressed());
             else if (walkingManually)
             {
                 player.EndManualMove();

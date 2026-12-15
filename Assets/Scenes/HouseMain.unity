@@ -2327,7 +2327,7 @@ MonoBehaviour:
   m_OverrideTileSize: 0
   m_TileSize: 256
   m_OverrideVoxelSize: 0
-  m_VoxelSize: 0.1
+  m_VoxelSize: 0.06666667
   m_MinRegionArea: 2
   m_NavMeshData: {fileID: 23800000, guid: 98101cffd22fe6f4d80bf8557508034e, type: 2}
   m_BuildHeightMesh: 0
@@ -7631,6 +7631,7 @@ MonoBehaviour:
   ventilationScriptId: Ventilation
   solarScriptId: Solar
   fireScriptId: Demo01
+  catalog: []
 --- !u!1001 &1624088956
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -89,24 +89,22 @@ public class InputSystem : MonoBehaviour, ISubSystem
 
     private void HandleMouseLook()
     {
-        // 寻路或有待办交互时，禁止鼠标转向，避免 Face() 里的 CancelAction 打断寻路
-        if (_isClickMoving || !string.IsNullOrEmpty(_pendingInteractId)) return;
-
-        float mouseX = Input.GetAxis("Mouse X");
-        if (Mathf.Abs(mouseX) > 0.1f)
-        {
-            Vector3 currentEuler = _mainActor.transform.eulerAngles;
-            currentEuler.y += mouseX * _mouseSensitivity;
-            _mainActor.Face(currentEuler);
-        }
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        if (!Input.GetMouseButton(1) || Input.GetMouseButton(0)) return;
+        float x = Input.GetAxis("Mouse X");
+        float y = Input.GetAxis("Mouse Y");
+        if (x != 0f || y != 0f)
+            _mainActor.RotateView(x * _mouseSensitivity, -y * _mouseSensitivity);
     }
 
     private void HandleMouseClick()
     {
-        _isMouseDown = Input.GetMouseButtonDown(0);
+        _currentHit = default;
+        _isMouseDown = Input.GetMouseButtonDown(0) && !Input.GetMouseButton(1);
         _hasHit = false;
 
         if (!_isMouseDown) return;
+        // 防止点击 UI 穿透
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
 
         Camera mainCamera = Camera.main;
@@ -175,7 +173,7 @@ public class InputSystem : MonoBehaviour, ISubSystem
                 }
             }
         }
-        else if (((1 << hit.collider.gameObject.layer) & _floorLayerMask) != 0)
+        else if (hit.normal.y > .7f && ((1 << hit.collider.gameObject.layer) & _floorLayerMask) != 0)
         {
             _pendingInteractId = null;
             _isClickMoving = true;
@@ -188,6 +186,7 @@ public class InputSystem : MonoBehaviour, ISubSystem
             }
 
             bool ok = _mainActor.TryMoveTo(floorTarget, false);
+            _isClickMoving = ok;
 
             var agent = _mainActor.GetComponent<NavMeshAgent>();
             Debug.Log($"[Input] Floor TryMoveTo ok={ok}, hitPoint={hit.point}, moveTarget={floorTarget}, actorPos={_mainActor.transform.position}, isOnNavMesh={(agent != null && agent.isOnNavMesh)}");
@@ -256,7 +255,7 @@ public class InputSystem : MonoBehaviour, ISubSystem
 
         // 触发半径恢复为 _interactRange，不再强制放大到 3 米
         float triggerRadius = _interactRange;
-        float stopCheckRadius = _interactRange + 0.5f;
+        float stopCheckRadius = triggerRadius;
         float checkHeight = 5.0f;
 
         if (!_mainActor.IsBusy)

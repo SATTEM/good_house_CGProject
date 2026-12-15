@@ -1,0 +1,381 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GoodHouse.UI
+{
+    public interface IHouseBuildingView : ISubSystem
+    {
+        void SetRoofVisible(bool visible);
+        void CheckLighting();
+    }
+
+    public sealed partial class HouseUIDemoBootstrap
+    {
+        private bool ready, overviewActive;
+        private RectTransform topicBody;
+        private Text summary;
+        private RawImage overlay;
+        private Texture2D heat;
+        private float nextRefresh;
+        private float? savedHour, defaultTemperature;
+        private readonly List<string> ids = new List<string>();
+        private readonly List<string> openedWindows = new List<string>();
+        private readonly List<VFXObject> effects = new List<VFXObject>();
+        private readonly List<Renderer> hiddenRoof = new List<Renderer>();
+        private readonly Dictionary<string, Text> rows = new Dictionary<string, Text>();
+        private readonly Dictionary<string, float> initialAc = new Dictionary<string, float>();
+        private readonly HashSet<string> initiallyOn = new HashSet<string>();
+        private int page;
+        private const int PageSize = 6;
+        private IHouseBuildingView Building => MainSystem.Instance == null ? null :
+            MainSystem.Instance.GetSubSystem<IHouseBuildingView>(SubSystemType.Building);
+
+        private void BuildOverview(RectTransform root)
+        {
+            var screen = Panel("MainScreen", root, 0, 0, 1, 1, Color.clear);
+            screen.GetComponent<Image>().raycastTarget = false;
+            manager.Register("MainScreen", screen.gameObject);
+            var map = new GameObject("Temperature", typeof(RectTransform), typeof(RawImage));
+            overlay = map.GetComponent<RawImage>();
+            overlay.rectTransform.SetParent(screen, false);
+            Stretch(overlay.rectTransform);
+            overlay.raycastTarget = false;
+            overlay.enabled = false;
+            var panel = Panel("OverviewPanel", root, .012f, .09f, .225f, .91f, Surface);
+            manager.Register("OverviewPanel", panel.gameObject);
+            string[] names = { "温度", "通风", "光照", "光伏发电", "物件", "雨水利用" };
+            string[] keys = { "temperature", "ventilation", "lighting", "solar", "items", "rain" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var key = keys[i];
+                float x = .04f + (i % 3) * .31f, y = .915f - (i / 3) * .08f;
+                ButtonAt(names[i], panel, x, y, x + .295f, y + .065f, () => SelectTopic(key));
+            }
+            summary = TextAt("", panel, .05f, .69f, .95f, .825f, 20, Accent, FontStyle.Bold);
+            topicBody = Panel("Controls", panel, .04f, .03f, .96f, .685f, Color.clear);
+            topicBody.GetComponent<Image>().raycastTarget = false;
+        }
+
+        private void Update()
+        {
+            if (Time.unscaledTime >= hideTipAt && manager.IsVisible("TipPanel"))
+                manager.SetVisible("TipPanel", false);
+            if (!overviewActive || Time.unscaledTime < nextRefresh) return;
+            nextRefresh = Time.unscaledTime + .5f;
+            RefreshTopic();
+            if (activeTopic == "temperature") DrawHeat();
+        }
+
+        private void EnterOverview()
+        {
+            overviewActive = true;
+            ids.Clear();
+            if (InteractSystem.Instance != null)
+                ids.AddRange(InteractSystem.Instance.GetItemsInRange(Vector3.zero, float.MaxValue, float.MaxValue));
+            ids.Sort(StringComparer.Ordinal);
+            if (Building != null) Building.SetRoofVisible(false);
+            else
+            {
+                foreach (var node in FindObjectsOfType<Transform>())
+                    if (node.name == "Roof" || node.name == "RoofTop" || node.name == "RoofBottom" || node.name == "RoofSide")
+                        foreach (var renderer in node.GetComponentsInChildren<Renderer>())
+                            if (renderer.enabled) { hiddenRoof.Add(renderer); renderer.enabled = false; }
+            }
+            if (EnvironmentSystem.Instance != null && !defaultTemperature.HasValue)
+                defaultTemperature = EnvironmentSystem.Instance.GetGlobalTemperature();
+            foreach (var id in ids)
+            {
+                if (!IsType(id, "AirConditioner") || initialAc.ContainsKey(id)) continue;
+                var state = State(id);
+                if (state == null || !state.TryGetValue("value", out float value)) continue;
+                initialAc.Add(id, value);
+                if (state.TryGetValue("switch_state", out var on) && on > 0) initiallyOn.Add(id);
+            }
+            SelectTopic(activeTopic);
+        }
+
+        private void ReleaseOverview()
+        {
+            if (!overviewActive) return;
+            overviewActive = false;
+            ClearTopic();
+            if (Building != null) Building.SetRoofVisible(true);
+            foreach (var renderer in hiddenRoof) if (renderer != null) renderer.enabled = true;
+            hiddenRoof.Clear();
+        }
+
+        private void ClearTopic()
+        {
+            foreach (Transform child in topicBody)
+            {
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+            rows.Clear();
+            overlay.enabled = false;
+            if (savedHour.HasValue && EnvironmentSystem.Instance != null)
+                SetHour(manager.CurrentPreset == "roam" ? 12f : savedHour.Value);
+            savedHour = null;
+            foreach (var id in openedWindows) SwitchTo(id, false);
+            openedWindows.Clear();
+            foreach (var effect in effects)
+                if (effect != null && effect.gameObject.activeSelf && VFXSystem.Instance != null)
+                    VFXSystem.Instance.RecycleVFX(effect);
+            effects.Clear();
+        }
+
+        private static bool IsType(string id, string type) =>
+            id == type || id.EndsWith("-" + type, StringComparison.OrdinalIgnoreCase);
+
+        private static Dictionary<string, float> State(string id) =>
+            InteractSystem.Instance == null ? null : InteractSystem.Instance.GetItemState(id);
+
+        private static void Apply(string id, Command command)
+        {
+            if (InteractSystem.Instance != null) InteractSystem.Instance.Apply(command, new List<string> { id });
+        }
+
+        private static bool SwitchTo(string id, bool on)
+        {
+            var state = State(id);
+            if (state == null || !state.TryGetValue("switch_state", out var value) || (value > 0f) == on) return false;
+            Apply(id, Command.Switch);
+            return true;
+        }
+
+        private void SelectTopic(string key)
+        {
+            ClearTopic();
+            activeTopic = key;
+            page = 0;
+            var env = EnvironmentSystem.Instance;
+            if (key == "temperature")
+            {
+                if (env != null && !defaultTemperature.HasValue) defaultTemperature = env.GetGlobalTemperature();
+                ButtonAt("降温", topicBody, 0, .9f, .28f, 1, () => ChangeTemperature(-1));
+                ButtonAt("升温", topicBody, .30f, .9f, .58f, 1, () => ChangeTemperature(1));
+                ButtonAt("恢复默认", topicBody, .60f, .9f, 1, 1, ResetTemperature);
+                BuildItems();
+                DrawHeat();
+            }
+            else if (key == "items") BuildItems();
+            else if (key == "ventilation" || key == "lighting")
+            {
+                foreach (var id in ids)
+                    if (IsType(id, "Window") || IsType(id, "SingleWindow"))
+                    {
+                        if (SwitchTo(id, true)) openedWindows.Add(id);
+                        if (key == "ventilation") ShowEffect(id, VFXID.Wind);
+                    }
+                if (key == "lighting" && env != null)
+                {
+                    savedHour = env.GetTimeOfDay();
+                    BuildSlider(savedHour.Value);
+                }
+            }
+            else if (key == "solar")
+            {
+                var panel = ids.Find(id => IsType(id, "PowerPlane"));
+                if (panel != null) ShowEffect(panel, VFXID.GlowLine);
+            }
+            if (key == "solar" || key == "rain")
+                ButtonAt("刷新数据", topicBody, 0, .79f, 1, .9f, () => { manager.RefreshMetrics(); manager.Trigger("refresh_metrics"); });
+            manager.Trigger("show_" + key);
+            RefreshTopic();
+        }
+
+        private void BuildItems()
+        {
+            var items = activeTopic == "items" ? ids : ids.FindAll(id => IsType(id, "AirConditioner"));
+            for (int i = page * PageSize; i < Mathf.Min(items.Count, (page + 1) * PageSize); i++)
+            {
+                var id = items[i];
+                var state = State(id);
+                if (state == null) continue;
+                float top = .87f - .128f * (i % PageSize);
+                rows[id] = TextAt(id, topicBody, 0, top - .055f, 1, top, 16, White);
+                if (state.TryGetValue("switch_state", out var on))
+                    ButtonAt("开 / 关", topicBody, 0, top - .119f, .46f, top - .058f, () => Change(id, Command.Switch));
+                if (!state.ContainsKey("unit") || !state.ContainsKey("value")) continue;
+                ButtonAt("−", topicBody, .48f, top - .119f, .72f, top - .058f, () => Change(id, Command.Down));
+                ButtonAt("+", topicBody, .74f, top - .119f, 1, top - .058f, () => Change(id, Command.Up));
+            }
+            if (items.Count <= PageSize) return;
+            if (page > 0) ButtonAt("上一页", topicBody, 0, 0, .48f, .09f, () => TurnPage(-1));
+            if ((page + 1) * PageSize < items.Count)
+                ButtonAt("下一页", topicBody, .52f, 0, 1, .09f, () => TurnPage(1));
+        }
+
+        private void TurnPage(int delta)
+        {
+            ClearTopic();
+            page += delta;
+            BuildItems();
+            RefreshTopic();
+        }
+
+        private void Change(string id, Command command)
+        {
+            Apply(id, command);
+            RefreshTopic();
+            if (activeTopic == "temperature") DrawHeat();
+        }
+
+        private void ResetTemperature()
+        {
+            if (defaultTemperature.HasValue && EnvironmentSystem.Instance != null)
+                EnvironmentSystem.Instance.SetGlobalTemperature(defaultTemperature.Value);
+            foreach (var pair in initialAc)
+            {
+                var state = State(pair.Key);
+                if (state == null || !state.TryGetValue("unit", out var unit) || unit <= 0f) continue;
+                int steps = Mathf.RoundToInt((pair.Value - state["value"]) / unit);
+                for (int i = 0; i < Mathf.Abs(steps); i++)
+                    Apply(pair.Key, steps > 0 ? Command.Up : Command.Down);
+                SwitchTo(pair.Key, initiallyOn.Contains(pair.Key));
+            }
+            RefreshTopic();
+            DrawHeat();
+        }
+
+        private void ChangeTemperature(float delta)
+        {
+            var env = EnvironmentSystem.Instance;
+            if (env == null || !env.SetGlobalTemperature(env.GetGlobalTemperature() + delta))
+            { Tip("无法调整环境温度"); return; }
+            RefreshTopic();
+            DrawHeat();
+        }
+
+        private void BuildSlider(float hour)
+        {
+            var track = Panel("Time", topicBody, .04f, .81f, .96f, .89f, Raised);
+            var slider = track.gameObject.AddComponent<Slider>();
+            var handle = Panel("Thumb", track, 0, 0, 0, 1, Accent);
+            handle.sizeDelta = new Vector2(18, 0);
+            slider.handleRect = handle;
+            slider.targetGraphic = handle.GetComponent<Image>();
+            slider.maxValue = 23.99f;
+            slider.SetValueWithoutNotify(hour);
+            slider.onValueChanged.AddListener(SetHour);
+            TextAt("00:00             12:00             24:00", topicBody, 0, .71f, 1, .8f, 16, Muted,
+                FontStyle.Normal, TextAnchor.MiddleCenter);
+        }
+
+        private void SetHour(float hour)
+        {
+            var env = EnvironmentSystem.Instance;
+            if (env == null || !env.SetTimeOfDay(hour)) return;
+            if (Building != null) Building.CheckLighting();
+            else
+                foreach (var id in ids)
+                    if (IsType(id, "Light") || IsType(id, "Lighting")) SwitchTo(id, env.GetSunElevation() <= 0);
+            RefreshTopic();
+        }
+
+        private void RefreshTopic()
+        {
+            if (!overviewActive) return;
+            var env = EnvironmentSystem.Instance;
+            foreach (var row in rows)
+            {
+                var state = State(row.Key);
+                if (state == null) continue;
+                string value = state.TryGetValue("value", out var v) ? $"   {v:0.#}" : "";
+                row.Value.text = row.Key + (state.TryGetValue("switch_state", out var on) && on > 0 ? "   开" : "   关") + value;
+            }
+            switch (activeTopic)
+            {
+                case "temperature":
+                    summary.text = env == null ? "环境系统未就绪" : $"环境温度   {env.GetGlobalTemperature():0.#} °C\n蓝色偏冷 · 红色偏热";
+                    break;
+                case "items": summary.text = $"可交互物件   {ids.Count} 件\n第 {page + 1} 页"; break;
+                case "lighting":
+                    int minutes = env == null ? 0 : Mathf.FloorToInt(env.GetTimeOfDay() * 60);
+                    summary.text = env == null ? "环境系统未就绪" : $"光照时间   {minutes / 60:00}:{minutes % 60:00}\n拖动滑块调整时间";
+                    break;
+                case "ventilation":
+                    int windows = ids.FindAll(id => IsType(id, "Window") || IsType(id, "SingleWindow")).Count;
+                    summary.text = $"通风   {windows} 扇窗" + (env == null ? "" : $"\n风速   {env.GetWindSpeed():0.0} m/s");
+                    break;
+                case "rain":
+                    var d = manager.CurrentMetrics;
+                    summary.text = d == null ? "雨水利用" : $"雨水储量   {d.rainStoredTons:0.0} t\n今日收集   {d.rainTodayLiters:0} L\n回用率   {d.rainReusePercent:0}%";
+                    break;
+                default:
+                    var panel = ids.Find(id => IsType(id, "PowerPlane"));
+                    var solar = panel == null ? null : State(panel);
+                    summary.text = solar != null && solar.TryGetValue("power", out var power) && solar.TryGetValue("value", out var efficiency)
+                        ? $"光伏发电   {power:0.00} kW\n发电效率   {efficiency:0.#}%"
+                        : "光伏板数据暂不可用";
+                    break;
+            }
+        }
+
+        private void ShowEffect(string id, VFXID type)
+        {
+            var system = VFXSystem.Instance;
+            if (system == null || system.vfxConfig == null) return;
+            int split = id.IndexOf('-');
+            var anchor = GameObject.Find(split < 0 ? id : id.Substring(0, split) + "/" + id.Substring(split + 1));
+            if (anchor == null) return;
+            var mesh = anchor.GetComponentInChildren<Renderer>();
+            var start = mesh == null ? anchor.transform.position : mesh.bounds.center;
+            var end = new Vector3(0f, 1.5f, 0f);
+            var description = ScriptableObject.CreateInstance<VFXDescription>();
+            description.vfxID = type;
+            description.position = start;
+            if (type == VFXID.GlowLine)
+            {
+                description.mainColor = Color.yellow;
+                description.points.AddRange(new[] { start, new Vector3(end.x, start.y, end.z), end });
+            }
+            else
+            {
+                var direction = end - start;
+                if (direction.sqrMagnitude > .001f) description.rotation = Quaternion.LookRotation(direction);
+                description.points.AddRange(new[] { start, end });
+            }
+            var effect = system.CreateVFX(description);
+            if (effect != null) effects.Add(effect);
+            Destroy(description);
+        }
+
+        private void DrawHeat()
+        {
+            var env = EnvironmentSystem.Instance;
+            if (env == null || !env.IsInitialized || previewCamera == null) return;
+            const int width = 96, height = 54;
+            if (heat == null)
+            {
+                heat = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                heat.wrapMode = TextureWrapMode.Clamp;
+                overlay.texture = heat;
+            }
+            env.RefreshIndoorThermalField();
+            var floor = new Plane(Vector3.up, Vector3.up);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    var ray = previewCamera.ViewportPointToRay(new Vector3((x + .5f) / width, (y + .5f) / height, 0));
+                    var color = Color.clear;
+                    if (floor.Raycast(ray, out float distance))
+                    {
+                        var point = ray.GetPoint(distance);
+                        var room = env.FindRoomNameAt(point);
+                        if (!string.IsNullOrEmpty(room) && room != "Outdoor")
+                        {
+                            float value = env.GetPointTemperature(point, false);
+                            color = Color.Lerp(new Color(.1f,.4f,1f,.43f), new Color(1f,.18f,.05f,.43f),
+                                Mathf.InverseLerp(16, 34, value));
+                        }
+                    }
+                    heat.SetPixel(x, y, color);
+                }
+            heat.Apply(false);
+            overlay.enabled = true;
+        }
+    }
+}

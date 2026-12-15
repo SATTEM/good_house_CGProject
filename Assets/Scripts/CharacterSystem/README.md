@@ -17,7 +17,7 @@
 
 `CharacterCatalog` 将静态模型 ID `Male`、`Female` 映射到预制体、Animator、移动速度和支持的动画 ID。`CharacterSystem.TryCreate(CharacterSpawn, out actor, out error)` 以模型 ID 创建角色，并以独立的对象 ID 注册；`TryRemove(objectId)` 取消操作并销毁对象。`TryCreateBatch` 在批量创建前检查未知模型和重复对象 ID。`CharacterActor` 提供 `SetVisible`、`TryMoveTo`、`TryPlayAnimation`、`Face`、`CancelAction` 和 `TryGetHeadPose(out position, out rotation)`。头部接口返回世界坐标系下的头骨位置与朝向；Generic Rocketbox 模型使用 `Bip01 Head` 骨骼。
 
-主场景 `HouseMain` 的 `CharacterSystem.roamingPlayer` 配置为 `Male` / `Player`，在进入 `Wander` 时按场景入口坐标 `(0, 0, 10)` 创建一次，供相机绑定。离开演示状态时自动调用 `ExitScript()` 恢复原角色。角色预制体的 `NavMeshAgent` 默认禁用；初始化和首次移动时仅在出生点附近找到匹配 Agent 类型的 NavMesh 后启用并贴合网格。场景无烘焙网格时，角色系统按出生点附近 StaticCollider 层的碰撞体构建运行时网格，排除可开关门，销毁时释放。若仍无法贴合网格，移动会返回失败。Wander 下读取 GetMoveInput()，按头部水平朝向移动，经过门时通过交互系统查询并打开关闭的门。
+主场景 `HouseMain` 的 `CharacterSystem.roamingPlayer` 配置为 `Male` / `Player`，在进入 `Wander` 时按场景入口坐标 `(0, 0, 10)` 创建一次，供相机绑定。离开演示状态时自动调用 `ExitScript()` 恢复原角色。角色预制体的 `NavMeshAgent` 默认禁用；初始化和首次移动时仅在出生点附近找到匹配 Agent 类型的 NavMesh 后启用并贴合网格。场景无烘焙网格时，角色系统按出生点附近 StaticCollider 层的碰撞体构建运行时网格，排除可开关门，销毁时释放。若仍无法贴合网格，移动会返回失败。Wander 下读取 GetMoveInput()，按视角的水平朝向移动，经过门时通过交互系统查询并打开关闭的门。
 
 `CharacterScript` 包含：
 
@@ -42,3 +42,7 @@
 人物及动画来自 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)，按 MIT 许可分发，见 `Assets/Arts/Characters/License/LICENSE.md`。导入设置位于 `Assets/Arts/Characters/Editor/RocketboxAssetSetup.cs`。六个 `.mat` 使用 URP Lit 的 Specular 工作流，body/head 绑定 BaseColor、Normal、SpecularGloss，opacity 使用 Alpha Clipping。两名人物约 7440/8732 个三角面，均有 80 个 LimbNode 骨骼；素材清单和源文件在相邻的 `大作业2/人物模型素材包`。
 
 源码已使用本机 Unity 6 随附程序集完成 C# 编译检查。当前执行环境缺少有效 Unity Editor 许可证，未能实际运行菜单生成器和 Play 模式；在 Unity 2022 项目中首次打开时仍需检查 FBX 导入后的外观、骨骼映射、足底位置、动画播放与状态恢复。
+
+漫游时按住鼠标右键拖动视角，左键点选，WASD 移动。小幅水平转动先转头，超过 55 度转身。角色离开漫游时隐藏。
+
+男女模型的 Run 状态以 Idle 为基础姿势。CharacterActor 根据实际移动距离驱动双侧髋、膝、肩、肘和躯干，步幅周期为 2.05 米。项目依赖 AI Navigation 1.1.7，保留已有的导航数据和运行时导航逻辑。

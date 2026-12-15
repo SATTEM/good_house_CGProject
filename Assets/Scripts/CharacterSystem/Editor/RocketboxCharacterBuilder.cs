@@ -72,6 +72,7 @@ namespace GoodHouse.Characters.Editor
             }
 
             var root = new GameObject(id + " Character");
+            root.SetActive(false);
             var child = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset);
             child.transform.SetParent(root.transform, false);
             child.transform.localPosition = Vector3.zero;
@@ -79,7 +80,9 @@ namespace GoodHouse.Characters.Editor
             var agent = root.AddComponent<UnityEngine.AI.NavMeshAgent>();
             agent.radius = 0.3f;
             agent.height = 1.8f;
+            agent.enabled = false;
             root.AddComponent<CharacterActor>();
+            root.SetActive(true);
             string prefabPath = Generated + "/" + id + ".prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);

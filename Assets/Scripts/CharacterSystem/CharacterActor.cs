@@ -78,6 +78,7 @@ namespace GoodHouse.Characters
             renderers = GetComponentsInChildren<Renderer>(true);
             agent.speed = model.walkSpeed;
             agent.updateRotation = true;
+            TryEnableNavMeshAgent();
             if (animator != null)
             {
                 if (model.animatorController != null) animator.runtimeAnimatorController = model.animatorController;
@@ -113,10 +114,29 @@ namespace GoodHouse.Characters
         // complete path was found and reached after doors had time to open.
         public bool TryMoveTo(Vector3 target, bool shouldRun, Action<bool> onComplete = null)
         {
-            if (!agent.isOnNavMesh) return false;
+            if (!TryEnableNavMeshAgent()) return false;
             CancelAction();
             StartMove(target, shouldRun, onComplete);
             return true;
+        }
+
+        private bool TryEnableNavMeshAgent()
+        {
+            if (agent == null) return false;
+            if (agent.enabled) return agent.isOnNavMesh;
+
+            var filter = new NavMeshQueryFilter
+            {
+                agentTypeID = agent.agentTypeID,
+                areaMask = agent.areaMask
+            };
+            if (!NavMesh.SamplePosition(transform.position, out var hit, 0.5f, filter)) return false;
+
+            transform.position = hit.position;
+            agent.enabled = true;
+            if (agent.isOnNavMesh) return true;
+            agent.enabled = false;
+            return false;
         }
 
         public bool TryPlayAnimation(string id, Action<bool> onComplete = null)

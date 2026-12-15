@@ -17,7 +17,7 @@
 
 `CharacterCatalog` 将静态模型 ID `Male`、`Female` 映射到预制体、Animator、移动速度和支持的动画 ID。`CharacterSystem.TryCreate(CharacterSpawn, out actor, out error)` 以模型 ID 创建角色，并以独立的对象 ID 注册；`TryRemove(objectId)` 取消操作并销毁对象。`TryCreateBatch` 在批量创建前检查未知模型和重复对象 ID。`CharacterActor` 提供 `SetVisible`、`TryMoveTo`、`TryPlayAnimation`、`Face`、`CancelAction` 和 `TryGetHeadPose(out position, out rotation)`。头部接口返回世界坐标系下的头骨位置与朝向；Generic Rocketbox 模型使用 `Bip01 Head` 骨骼。
 
-主场景 `HouseMain` 的 `CharacterSystem.roamingPlayer` 配置为 `Male` / `Player`，在进入 `Wander` 时按场景入口坐标 `(0, 0, 10)` 创建一次，供相机绑定。离开演示状态时自动调用 `ExitScript()` 恢复原角色。角色预制体的 `NavMeshAgent` 默认禁用；初始化和首次移动时仅在出生点附近找到匹配 Agent 类型的 NavMesh 后启用并贴合网格。没有 NavMesh 时角色仍可创建和绑定相机，但 `TryMoveTo` 返回 `false`；需要寻路时应在主场景烘焙覆盖出生点的 NavMesh。
+主场景 `HouseMain` 的 `CharacterSystem.roamingPlayer` 配置为 `Male` / `Player`，在进入 `Wander` 时按场景入口坐标 `(0, 0, 10)` 创建一次，供相机绑定。离开演示状态时自动调用 `ExitScript()` 恢复原角色。角色预制体的 `NavMeshAgent` 默认禁用；初始化和首次移动时仅在出生点附近找到匹配 Agent 类型的 NavMesh 后启用并贴合网格。场景无烘焙网格时，角色系统按出生点附近 StaticCollider 层的碰撞体构建运行时网格，排除可开关门，销毁时释放。若仍无法贴合网格，移动会返回失败。Wander 下读取 GetMoveInput()，按头部水平朝向移动，经过门时通过交互系统查询并打开关闭的门。
 
 `CharacterScript` 包含：
 

@@ -17,6 +17,9 @@ namespace GoodHouse.Cameras
         private Coroutine motion;
         private Coroutine scriptRunner;
         private string bindId;
+        private readonly RaycastHit[] obstacles = new RaycastHit[32];
+        private readonly List<Renderer> suppressed = new List<Renderer>();
+        private CharacterActor hiddenActor;
         private bool pendingRoamBind;
         private bool scriptMode;
         private int nextStep;
@@ -55,7 +58,7 @@ namespace GoodHouse.Cameras
             if (bindId == null || mainCamera == null) return;
             var characters = MainSystem.Instance == null ? null :
                 MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character);
-            if (characters == null || !characters.TryGetHeadPose(bindId, out var position, out var rotation))
+            if (characters == null || !TryGetBindingPose(characters, bindId, out var position, out var rotation))
             {
                 Unbind();
                 pendingRoamBind = !scriptMode && MainSystem.Instance != null &&
@@ -153,7 +156,7 @@ namespace GoodHouse.Cameras
             var characters = MainSystem.Instance == null ? null :
                 MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character);
             if (mainCamera == null || characters == null ||
-                !characters.TryGetHeadPose(characterId, out var position, out var rotation)) return false;
+                !TryGetBindingPose(characters, characterId, out var position, out var rotation)) return false;
             StopMotion();
             pendingRoamBind = false;
             bindId = characterId;
@@ -161,7 +164,66 @@ namespace GoodHouse.Cameras
             return true;
         }
 
-        public void Unbind() { bindId = null; pendingRoamBind = false; }
+        private bool TryGetBindingPose(CharacterSystem characters, string id, out Vector3 position, out Quaternion rotation)
+        {
+            if (scriptMode || MainSystem.Instance.GetCurrentState() != SystemState.Wander)
+            {
+                RestoreRenderers();
+                return characters.TryGetHeadPose(id, out position, out rotation);
+            }
+
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+            if (!characters.TryGet(id, out var actor) || actor == null) return false;
+            // Keep the pivot independent of animated head roll and footfall.
+            Vector3 pivot = actor.transform.position + Vector3.up * 1.48f;
+            rotation = actor.ViewRotation;
+            Vector3 offset = rotation * new Vector3(.48f, .16f, -2.35f);
+            float distance = offset.magnitude;
+            Vector3 direction = offset / distance;
+            float near = mainCamera.nearClipPlane;
+            float height = near * Mathf.Tan(mainCamera.fieldOfView * Mathf.Deg2Rad * .5f);
+            float radius = Mathf.Max(.14f, height * Mathf.Sqrt(1f + mainCamera.aspect * mainCamera.aspect));
+            int count = Physics.SphereCastNonAlloc(pivot, radius, direction, obstacles, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (obstacles[i].collider.transform.IsChildOf(actor.transform)) continue;
+                distance = Mathf.Min(distance, Mathf.Max(0f, obstacles[i].distance - .04f));
+            }
+            position = pivot + direction * distance;
+
+            // A wall can push the near plane into the avatar. Only undo our own overrides.
+            if (hiddenActor != actor || distance > near + .55f) RestoreRenderers();
+            if (distance < near + .45f && hiddenActor == null)
+            {
+                hiddenActor = actor;
+                foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (renderer.forceRenderingOff) continue;
+                    suppressed.Add(renderer);
+                    renderer.forceRenderingOff = true;
+                }
+            }
+            return true;
+        }
+
+        private void RestoreRenderers()
+        {
+            foreach (var renderer in suppressed)
+                if (renderer != null) renderer.forceRenderingOff = false;
+            suppressed.Clear();
+            hiddenActor = null;
+        }
+
+        private void OnDisable() => RestoreRenderers();
+
+        public void Unbind()
+        {
+            RestoreRenderers();
+            bindId = null;
+            pendingRoamBind = false;
+        }
 
         public bool LoadScript(CameraInitializeTable table, CameraScript script, out string error)
         {

@@ -208,6 +208,14 @@ public class VFXSystem : MonoBehaviour, ISubSystem
             _currentScript?.steps == null || _currentStep + 1 >= _currentScript.steps.Count)
             return false;
 
+        var next = _currentScript.steps[_currentStep + 1];
+        if (next == null) return false;
+        // Reject bad effect references before clearing the previous step.
+        if (next.vfxList != null)
+            foreach (var item in next.vfxList)
+                if (item == null || !System.Enum.TryParse(item.vfxID, out VFXID id) ||
+                    !_prefabDict.TryGetValue(id, out var prefab) || prefab == null) return false;
+
         ClearAllActiveVFX();
         LoadStepData(_currentStep + 1);
         _currentStep++;

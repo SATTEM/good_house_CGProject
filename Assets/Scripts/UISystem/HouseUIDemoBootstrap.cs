@@ -173,7 +173,8 @@ namespace GoodHouse.UI
             demo.FetchScriptInfos();
             var infos = demo.GetScriptInfos();
             foreach (var entry in catalog)
-                if (entry.info != null && entry.info.length > 0) infos[entry.id] = entry.info;
+                if (entry.info != null && (entry.info.length > 0 || !infos.ContainsKey(entry.id)))
+                    infos[entry.id] = entry.info;
             return infos;
         }
 

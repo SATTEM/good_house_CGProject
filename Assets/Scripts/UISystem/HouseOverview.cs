@@ -20,10 +20,12 @@ namespace GoodHouse.UI
         private Texture2D heat;
         private float nextRefresh;
         private float? savedHour, defaultTemperature;
+        private readonly Dictionary<string, bool> savedLights = new Dictionary<string, bool>();
         private readonly List<string> ids = new List<string>();
         private readonly List<string> openedWindows = new List<string>();
         private readonly List<VFXObject> effects = new List<VFXObject>();
-        private readonly List<Renderer> hiddenRoof = new List<Renderer>();
+        private readonly HashSet<Renderer> roofRenderers = new HashSet<Renderer>();
+        private readonly HashSet<GameObject> roofNodes = new HashSet<GameObject>();
         private readonly Dictionary<string, Text> rows = new Dictionary<string, Text>();
         private readonly Dictionary<string, float> initialAc = new Dictionary<string, float>();
         private readonly HashSet<string> initiallyOn = new HashSet<string>();
@@ -75,14 +77,6 @@ namespace GoodHouse.UI
             if (InteractSystem.Instance != null)
                 ids.AddRange(InteractSystem.Instance.GetItemsInRange(Vector3.zero, float.MaxValue, float.MaxValue));
             ids.Sort(StringComparer.Ordinal);
-            if (Building != null) Building.SetRoofVisible(false);
-            else
-            {
-                foreach (var node in FindObjectsOfType<Transform>())
-                    if (node.name == "Roof" || node.name == "RoofTop" || node.name == "RoofBottom" || node.name == "RoofSide")
-                        foreach (var renderer in node.GetComponentsInChildren<Renderer>())
-                            if (renderer.enabled) { hiddenRoof.Add(renderer); renderer.enabled = false; }
-            }
             if (EnvironmentSystem.Instance != null && !defaultTemperature.HasValue)
                 defaultTemperature = EnvironmentSystem.Instance.GetGlobalTemperature();
             foreach (var id in ids)
@@ -101,13 +95,61 @@ namespace GoodHouse.UI
             if (!overviewActive) return;
             overviewActive = false;
             ClearTopic();
-            if (Building != null) Building.SetRoofVisible(true);
-            foreach (var renderer in hiddenRoof) if (renderer != null) renderer.enabled = true;
-            hiddenRoof.Clear();
+            SetRoof(true);
+        }
+
+        private void SetRoof(bool visible)
+        {
+            if (Building != null) { Building.SetRoofVisible(visible); return; }
+            // HouseMain can start with an inactive roof in its imported frame.
+            if (roofNodes.Count == 0)
+                foreach (var node in FindObjectsOfType<Transform>(true))
+                {
+                    if (node.name != "Roof" && node.name != "RoofTop" &&
+                        node.name != "RoofBottom" && node.name != "RoofSide") continue;
+                    roofNodes.Add(node.gameObject);
+                    foreach (var renderer in node.GetComponentsInChildren<Renderer>(true))
+                        roofRenderers.Add(renderer);
+                }
+            if (visible)
+                foreach (var node in roofNodes) if (node != null) node.SetActive(true);
+            foreach (var renderer in roofRenderers) if (renderer != null) renderer.enabled = visible;
+        }
+
+        private GoodHouse.Cameras.CameraSystem Cameras => MainSystem.Instance == null ? null :
+            MainSystem.Instance.GetSubSystem<GoodHouse.Cameras.CameraSystem>(SubSystemType.Camera);
+
+        private void BuildLightingViews()
+        {
+            TextAt("室内采光机位", topicBody, 0, .58f, 1, .68f, 18, Accent, FontStyle.Bold);
+            // HouseMain room origins are shared. Use room-local eye and window positions.
+            AddView(0, "客厅", "BottomMiddle", .95f, .35f, -1f, 3.85f);
+            AddView(1, "餐厅", "TopMiddle", 1.2f, -1.35f, -.9f, -4.76f);
+            AddView(2, "厨房", "TopLeft", 3.05f, -1.95f, 4.8f, -4.76f);
+            AddView(3, "卧室", "BottomLeft", 2.85f, 1.45f, 3.97f, 4.65f);
+
+            void AddView(int index, string label, string room, float x, float z, float tx, float tz)
+            {
+                var anchor = GameObject.Find(room);
+                Vector3 eye = new Vector3(x, 1.55f, z);
+                Vector3 target = new Vector3(tx, 1.25f, tz);
+                if (anchor != null)
+                {
+                    eye = anchor.transform.TransformPoint(eye);
+                    target = anchor.transform.TransformPoint(target);
+                }
+                void SelectView() => Cameras?.Set(eye, Quaternion.LookRotation(target - eye));
+                float left = index % 2 * .52f, bottom = .44f - index / 2 * .14f;
+                ButtonAt(label, topicBody, left, bottom, left + .48f, bottom + .115f, SelectView);
+                if (index == 0) SelectView();
+            }
         }
 
         private void ClearTopic()
         {
+            if (activeTopic == "lighting" && manager.CurrentPreset == "overview" &&
+                MainSystem.Instance != null && MainSystem.Instance.GetCurrentState() == SystemState.Overview)
+                Cameras?.Set("Overview");
             foreach (Transform child in topicBody)
             {
                 child.gameObject.SetActive(false);
@@ -116,7 +158,9 @@ namespace GoodHouse.UI
             rows.Clear();
             overlay.enabled = false;
             if (savedHour.HasValue && EnvironmentSystem.Instance != null)
-                SetHour(manager.CurrentPreset == "roam" ? 12f : savedHour.Value);
+                EnvironmentSystem.Instance.SetTimeOfDay(manager.CurrentPreset == "roam" ? 12f : savedHour.Value);
+            foreach (var light in savedLights) SwitchTo(light.Key, light.Value);
+            savedLights.Clear();
             savedHour = null;
             foreach (var id in openedWindows) SwitchTo(id, false);
             openedWindows.Clear();
@@ -149,6 +193,7 @@ namespace GoodHouse.UI
         {
             ClearTopic();
             activeTopic = key;
+            SetRoof(key == "lighting");
             page = 0;
             var env = EnvironmentSystem.Instance;
             if (key == "temperature")
@@ -169,8 +214,15 @@ namespace GoodHouse.UI
                         if (SwitchTo(id, true)) openedWindows.Add(id);
                         if (key == "ventilation") ShowEffect(id, VFXID.Wind);
                     }
+                if (key == "lighting") BuildLightingViews();
                 if (key == "lighting" && env != null)
                 {
+                    foreach (var id in ids)
+                    {
+                        if (!IsType(id, "Light") && !IsType(id, "Lighting")) continue;
+                        var state = State(id);
+                        if (state != null && state.TryGetValue("switch_state", out float on)) savedLights[id] = on > 0;
+                    }
                     savedHour = env.GetTimeOfDay();
                     BuildSlider(savedHour.Value);
                 }

@@ -170,13 +170,10 @@ namespace GoodHouse.UI
 #if UNITY_EDITOR
             CollectDemoAssets();
 #endif
-            if (catalog.Length == 0)
-            {
-                demo.FetchScriptInfos();
-                return demo.GetScriptInfos();
-            }
-            var infos = new Dictionary<string, ScriptMetaInfo>(StringComparer.Ordinal);
-            foreach (var entry in catalog) infos[entry.id] = entry.info;
+            demo.FetchScriptInfos();
+            var infos = demo.GetScriptInfos();
+            foreach (var entry in catalog)
+                if (entry.info != null && entry.info.length > 0) infos[entry.id] = entry.info;
             return infos;
         }
 
@@ -285,8 +282,6 @@ namespace GoodHouse.UI
             demo.Terminate();
             presentationStep = -1;
             MainSystem.Instance.SwitchTo(SystemState.Demostrate);
-            // The current dispatcher indexes JSON only. Register the selected asset too.
-            demo.GetScriptInfos()[scriptId] = info;
             demo.LoadScript(scriptId);
             presentationScriptId = scriptId;
             presentationStep = 0;
@@ -309,8 +304,12 @@ namespace GoodHouse.UI
                 Tip("讲解已结束");
                 return;
             }
-            demo.Next();
-            presentationStep++;
+            if (!demo.TryNext(out int completedStep))
+            {
+                Tip("演示未能推进，请检查脚本或重新播放");
+                return;
+            }
+            presentationStep = completedStep;
             progressLabel.text = $"{info.scriptName}  {presentationStep}/{info.length}";
             if (presentationStep == info.length) Tip("演示已完成");
         }
@@ -358,8 +357,8 @@ namespace GoodHouse.UI
             {
                 bool show = !manager.IsVisible("OverviewPanel");
                 manager.SetVisible("OverviewPanel", show);
-                if (show) EnterOverview();
-                else ReleaseOverview();
+                // Collapsing controls must not change the camera, roof or simulation.
+                if (show && !overviewActive) EnterOverview();
             });
             var tips = Panel("TipPanel", root, .54f, .924f, .986f, .986f, Surface);
             manager.Register("TipPanel", tips.gameObject);
@@ -455,7 +454,11 @@ namespace GoodHouse.UI
             if (preset != "presentation") progressLabel.text = "";
             if (!ready) return;
             ReleaseOverview();
-            if (preset == "overview" && manager.IsVisible("OverviewPanel")) EnterOverview();
+            if (preset == "overview" && manager.IsVisible("OverviewPanel"))
+            {
+                if (activeTopic == "lighting") activeTopic = "solar";
+                EnterOverview();
+            }
         }
 
         private void OnMetricsUpdated(HouseMetrics data)

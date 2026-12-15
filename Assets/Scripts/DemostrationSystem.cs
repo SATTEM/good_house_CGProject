@@ -70,15 +70,19 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         Debug.Log($"[DemostrationSystem] 成功加载并初始化脚本: {scriptId}");
     }
 
-    public void Next()
-    {
-        if (_currentScriptId == null || _currentStep == -1) return;
-        ScriptMetaInfo info = _scriptMetaInfos[_currentScriptId];
-        if (_currentStep >= info.length) return;
+    public void Next() => TryNext(out _);
 
-        _currentStep++;
-        VFXSystem.Instance.NextStep();
+    public bool TryNext(out int completedStep)
+    {
+        completedStep = _currentStep;
+        if (_currentScriptId == null || _currentStep < 0 ||
+            !_scriptMetaInfos.TryGetValue(_currentScriptId, out var info) || info == null ||
+            _currentStep >= info.length || VFXSystem.Instance == null ||
+            !VFXSystem.Instance.TryNextStep(_currentScriptId, _currentStep)) return false;
+
+        completedStep = ++_currentStep;
         Debug.Log($"[DemostrationSystem] 推进到时间步: {_currentStep}");
+        return true;
     }
 
     public void Terminate()

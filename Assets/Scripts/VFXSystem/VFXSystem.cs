@@ -200,26 +200,20 @@ public class VFXSystem : MonoBehaviour, ISubSystem
     }
 
 
-    public void NextStep()
-    {
-        if (_currentScript == null || _currentScript.steps == null)
-        {
-            Debug.LogWarning("[VFXSystem] 未加载脚本，无法推进。");
-            return;
-        }
+    public void NextStep() => TryNextStep(_currentScriptId, _currentStep);
 
-        _currentStep++;
-        if (_currentStep >= _currentScript.steps.Count)
-        {
-            Debug.LogWarning("[VFXSystem] 脚本已播放完毕。");
-            return;
-        }
+    public bool TryNextStep(string scriptId, int expectedStep)
+    {
+        if (_currentScriptId != scriptId || _currentStep != expectedStep ||
+            _currentScript?.steps == null || _currentStep + 1 >= _currentScript.steps.Count)
+            return false;
 
         ClearAllActiveVFX();
-        LoadStepData(_currentStep);
+        LoadStepData(_currentStep + 1);
+        _currentStep++;
         Debug.Log($"[VFXSystem] 演示推进一步，当前为第 {_currentStep} 步。");
+        return true;
     }
-
 
     public void ExitScript()
     {

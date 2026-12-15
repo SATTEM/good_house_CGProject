@@ -20,6 +20,7 @@ namespace GoodHouse.UI
         private Texture2D heat;
         private float nextRefresh;
         private float? savedHour, defaultTemperature;
+        private readonly Dictionary<string, bool> savedLights = new Dictionary<string, bool>();
         private readonly List<string> ids = new List<string>();
         private readonly List<string> openedWindows = new List<string>();
         private readonly List<VFXObject> effects = new List<VFXObject>();
@@ -157,7 +158,9 @@ namespace GoodHouse.UI
             rows.Clear();
             overlay.enabled = false;
             if (savedHour.HasValue && EnvironmentSystem.Instance != null)
-                SetHour(manager.CurrentPreset == "roam" ? 12f : savedHour.Value);
+                EnvironmentSystem.Instance.SetTimeOfDay(manager.CurrentPreset == "roam" ? 12f : savedHour.Value);
+            foreach (var light in savedLights) SwitchTo(light.Key, light.Value);
+            savedLights.Clear();
             savedHour = null;
             foreach (var id in openedWindows) SwitchTo(id, false);
             openedWindows.Clear();
@@ -214,6 +217,12 @@ namespace GoodHouse.UI
                 if (key == "lighting") BuildLightingViews();
                 if (key == "lighting" && env != null)
                 {
+                    foreach (var id in ids)
+                    {
+                        if (!IsType(id, "Light") && !IsType(id, "Lighting")) continue;
+                        var state = State(id);
+                        if (state != null && state.TryGetValue("switch_state", out float on)) savedLights[id] = on > 0;
+                    }
                     savedHour = env.GetTimeOfDay();
                     BuildSlider(savedHour.Value);
                 }

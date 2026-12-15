@@ -16,4 +16,4 @@ HouseUIManager 的 Configured Presets 可覆盖 overview、presentation。漫游
 
 演示列表优先读取 Assets/Demostrations/<ID>/Demostrate.asset，每个子目录名为演示 ID。使用 ScriptableObject 的 scriptName、description、length 字段，分别表示标题、说明和步数。编辑器打开列表时扫描，构建时将元数据写入场景副本。播放仍需同 ID 的 VFXScript.json。
 
-未找到资源时回退到 DemostrationSystem.GetScriptInfos()。三个预留入口以 Inspector 中的 Ventilation Script Id、Solar Script Id、Fire Script Id 精确匹配，默认 Ventilation、Solar、Demo01。其余脚本按 ID 排序追加。预留入口缺少元信息时禁用。当前演示系统按 Assets/StreamingAssets/Demostrations/<ID>/Demostrate.json 和 VFXScript.json 加载。底栏可切换场景、推进、重新播放或退出。外部可用 auto_presentation、presentation_next、presentation_restart 命令。
+列表合并 JSON 和 .asset 元数据，同 ID 优先使用有效的 .asset。仅在演示和特效系统确认推进后更新进度。没有 .asset 时显示预留入口。三个预留入口以 Inspector 中的 Ventilation Script Id、Solar Script Id、Fire Script Id 精确匹配，默认 Ventilation、Solar、Demo01。其余脚本按 ID 排序追加。预留入口缺少元信息时禁用。当前演示系统按 Assets/StreamingAssets/Demostrations/<ID>/Demostrate.json 和 VFXScript.json 加载。底栏可切换场景、推进、重新播放或退出。外部可用 auto_presentation、presentation_next、presentation_restart 命令。

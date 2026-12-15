@@ -56,6 +56,10 @@ namespace GoodHouse.Characters
         private State beforeAnimation;
         private Vector3 destination;
         private bool run;
+        private float requestedHeadYaw;
+        private float currentHeadYaw;
+        private Quaternion staticHeadRelativeRotation;
+        private bool hasRequestedHeadRotation;
         private readonly Collider[] doorHits = new Collider[64];
 
         public void Initialize(string objectId, CharacterCatalog.Model definition, Vector3 position, Quaternion rotation, bool visible)
@@ -70,6 +74,7 @@ namespace GoodHouse.Characters
             if (head == null)
                 foreach (var bone in GetComponentsInChildren<Transform>(true))
                     if (bone.name == "Bip01 Head") { head = bone; break; }
+            if (head != null) staticHeadRelativeRotation = Quaternion.Inverse(transform.rotation) * head.rotation;
             renderers = GetComponentsInChildren<Renderer>(true);
             agent.speed = model.walkSpeed;
             agent.updateRotation = true;
@@ -127,7 +132,43 @@ namespace GoodHouse.Characters
         public void Face(Vector3 eulerAngles)
         {
             CancelAction();
+            hasRequestedHeadRotation = false;
+            currentHeadYaw = 0f;
             transform.rotation = Quaternion.Euler(eulerAngles);
+        }
+
+        // A small turn uses the head bone; a larger turn rotates the whole actor.
+        // This does not cancel navigation or an in-progress animation.
+        public bool SetHeadAndBodyFacing(Vector3 worldDirection)
+        {
+            worldDirection.y = 0f;
+            if (worldDirection.sqrMagnitude < 0.0001f) return false;
+            var desired = Quaternion.LookRotation(worldDirection.normalized, Vector3.up);
+            float angle = Quaternion.Angle(transform.rotation, desired);
+            if (angle > 55f || head == null)
+            {
+                hasRequestedHeadRotation = false;
+                currentHeadYaw = 0f;
+                transform.rotation = desired;
+            }
+            else
+            {
+                requestedHeadYaw = Vector3.SignedAngle(transform.forward, worldDirection.normalized, Vector3.up);
+                hasRequestedHeadRotation = true;
+            }
+            return true;
+        }
+
+        private void LateUpdate()
+        {
+            if (hasRequestedHeadRotation && head != null)
+            {
+                currentHeadYaw = Mathf.MoveTowards(currentHeadYaw, requestedHeadYaw, 180f * Time.deltaTime);
+                var baseRotation = animator != null && animator.enabled && animator.runtimeAnimatorController != null
+                    ? head.rotation
+                    : transform.rotation * staticHeadRelativeRotation;
+                head.rotation = Quaternion.AngleAxis(currentHeadYaw, Vector3.up) * baseRotation;
+            }
         }
 
         public void CancelAction()
@@ -272,6 +313,8 @@ namespace GoodHouse.Characters
         private void RestoreState(State state)
         {
             if (state == null) return;
+            hasRequestedHeadRotation = false;
+            currentHeadYaw = 0f;
             if (agent != null && agent.isOnNavMesh) agent.Warp(state.position);
             transform.SetPositionAndRotation(state.position, state.rotation);
             SetVisible(state.visible);

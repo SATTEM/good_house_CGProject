@@ -141,6 +141,12 @@ namespace GoodHouse.UI
         public HouseMetrics RefreshMetrics()
         {
             CurrentMetrics = (DataSource ?? (DataSource = new SampleHouseDataSource())).GetMetrics() ?? new HouseMetrics();
+            var interact = InteractSystem.Instance;
+            if (interact != null)
+            {
+                var panel = interact.GetItemState("PowerPlane");
+                if (panel != null && panel.TryGetValue("power", out var power)) CurrentMetrics.solarPowerKw = power;
+            }
             if (CurrentPreset == "roam") CurrentMetrics.time = "12:00";
             MetricsUpdated?.Invoke(CurrentMetrics);
             return CurrentMetrics;

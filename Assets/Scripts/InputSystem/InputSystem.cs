@@ -90,19 +90,11 @@ public class InputSystem : MonoBehaviour, ISubSystem
 
     private void HandleMouseLook()
     {
-        // 【防打断保护】：如果角色正在自动寻路（_isClickMoving）或有待办交互，禁止鼠标控制转向
-        if (_isClickMoving || !string.IsNullOrEmpty(_pendingInteractId)) return;
-
-        // 只要角色没有在寻路，就允许鼠标控制转向
-        float mouseX = Input.GetAxis("Mouse X");
-        if (Mathf.Abs(mouseX) > 0.1f)
-        {
-            Vector3 currentEuler = _mainActor.transform.eulerAngles;
-            currentEuler.y += mouseX * _mouseSensitivity;
-
-            // 注意：角色系统的 Face() 内部包含了 CancelAction()，所以上面必须做防打断保护
-            _mainActor.Face(currentEuler);
-        }
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+        float x = Input.GetAxis("Mouse X");
+        float y = Input.GetAxis("Mouse Y");
+        if (x != 0f || y != 0f)
+            _mainActor.RotateView(x * _mouseSensitivity, -y * _mouseSensitivity);
     }
 
     private void HandleMouseClick()

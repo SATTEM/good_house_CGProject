@@ -46,7 +46,26 @@ namespace GoodHouse.Characters
         private CharacterCatalog.Model model;
         private NavMeshAgent agent;
         private Animator animator;
-        private Transform head;
+        private Transform head, motionRoot;
+        private Vector3 rootAnchor;
+        private float viewYaw, viewPitch = 10f;
+
+        public Quaternion ViewRotation => Quaternion.Euler(viewPitch, viewYaw, 0f);
+
+        // Mouse deltas in degrees. Looking around never cancels a click-to-move path.
+        public void RotateView(float yawDelta, float pitchDelta)
+        {
+            viewYaw = Mathf.Repeat(viewYaw + yawDelta, 360f);
+            viewPitch = Mathf.Clamp(viewPitch + pitchDelta, -30f, 55f);
+            if (!IsBusy) AlignBodyToView();
+        }
+
+        private void AlignBodyToView()
+        {
+            hasRequestedHeadRotation = false;
+            currentHeadYaw = 0f;
+            transform.rotation = Quaternion.Euler(0f, viewYaw, 0f);
+        }
         private Renderer[] renderers;
         private Coroutine currentAction;
         private Action<bool> completion;
@@ -73,9 +92,13 @@ namespace GoodHouse.Characters
             agent = GetComponent<NavMeshAgent>();
             animator = GetComponentInChildren<Animator>();
             if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
-            if (head == null)
-                foreach (var bone in GetComponentsInChildren<Transform>(true))
-                    if (bone.name == "Bip01 Head") { head = bone; break; }
+            viewYaw = rotation.eulerAngles.y;
+            foreach (var bone in GetComponentsInChildren<Transform>(true))
+            {
+                if (head == null && bone.name == "Bip01 Head") head = bone;
+                if (bone.name == "Bip01" && bone != transform) motionRoot = bone;
+            }
+            if (motionRoot != null) rootAnchor = transform.InverseTransformPoint(motionRoot.position);
             if (head != null) staticHeadRelativeRotation = Quaternion.Inverse(transform.rotation) * head.rotation;
             renderers = GetComponentsInChildren<Renderer>(true);
             agent.speed = model.walkSpeed;
@@ -155,8 +178,8 @@ namespace GoodHouse.Characters
         {
             if (!TryEnableNavMeshAgent()) return false;
             if (IsBusy) CancelAction();
-            var yaw = Quaternion.Euler(0f, transform.eulerAngles.y + currentHeadYaw, 0f);
-            var direction = yaw * new Vector3(input.x, 0f, input.y);
+            AlignBodyToView();
+            var direction = transform.rotation * new Vector3(input.x, 0f, input.y);
             OpenNearbyDoors();
             agent.Move(direction * (model.walkSpeed * Time.deltaTime));
             PlayState(model.walkState);
@@ -170,14 +193,7 @@ namespace GoodHouse.Characters
 
         public void Face(Vector3 eulerAngles)
         {
-            // The current input adapter sends body yaw + one mouse delta.
-            if (ObjectId == "Player" && MainSystem.Instance != null &&
-                MainSystem.Instance.GetCurrentState() == SystemState.Wander)
-            {
-                float yaw = eulerAngles.y + (hasRequestedHeadRotation ? requestedHeadYaw : 0f);
-                SetHeadAndBodyFacing(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward);
-                return;
-            }
+            viewYaw = eulerAngles.y;
             CancelAction();
             hasRequestedHeadRotation = false;
             currentHeadYaw = 0f;
@@ -208,6 +224,20 @@ namespace GoodHouse.Characters
 
         private void LateUpdate()
         {
+            // Rocketbox walk clips translate Bip01 over each cycle. Keep the agent
+            // as the only horizontal driver while retaining vertical gait motion.
+            if (motionRoot != null && kind != ActionKind.Animation && animator != null &&
+                animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+            {
+                int hash = animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+                if (hash == Animator.StringToHash(model.walkState) ||
+                    (!string.IsNullOrEmpty(model.runState) && hash == Animator.StringToHash(model.runState)))
+                {
+                    Vector3 anchor = transform.TransformPoint(rootAnchor);
+                    anchor.y = motionRoot.position.y;
+                    motionRoot.position = anchor;
+                }
+            }
             if (hasRequestedHeadRotation && head != null)
             {
                 currentHeadYaw = Mathf.MoveTowards(currentHeadYaw, requestedHeadYaw, 180f * Time.deltaTime);

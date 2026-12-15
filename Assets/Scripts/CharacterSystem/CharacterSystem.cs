@@ -94,10 +94,13 @@ namespace GoodHouse.Characters
             if (roamingPlayer == null || string.IsNullOrEmpty(roamingPlayer.objectId)) return;
             if (TryGet(roamingPlayer.objectId, out var player))
             {
-                if (newState != SystemState.Wander && !scriptMode && player != null)
+                if (scriptMode || player == null) return;
+                if (newState == SystemState.Wander) player.SetVisible(roamingPlayer.visible);
+                else
                 {
                     player.CancelAction();
                     player.EndManualMove();
+                    player.SetVisible(false);
                     walkingManually = false;
                 }
                 return;

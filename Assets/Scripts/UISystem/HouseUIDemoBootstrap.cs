@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,6 +25,9 @@ namespace GoodHouse.UI
         private Font font;
         private Camera previewCamera;
         private Rect originalCameraRect;
+        private RectTransform demoContent;
+        private ScrollRect demoScroll;
+        private Text demoSummary;
         private int presentationStep = -1;
 
         private void Awake()
@@ -33,7 +37,7 @@ namespace GoodHouse.UI
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             BuildCanvas();
             InitializeCameraViewport();
-            manager.DefinePresetIfMissing("overview", "overviewBackground", "header", "mode", "demo", "topics", "metrics", "cameraView", "detail", "footer");
+            manager.DefinePresetIfMissing("overview", "overviewBackground", "header", "mode", "topics", "metrics", "cameraView", "detail", "footer");
             manager.DefinePresetIfMissing("roam", "background", "header", "mode", "topics", "metrics", "footer");
             manager.DefinePresetIfMissing("presentation", "background", "header", "mode", "demo", "detail", "footer");
             manager.PresetChanged += OnPresetChanged;
@@ -65,6 +69,7 @@ namespace GoodHouse.UI
         {
             if (EnvironmentSystem.Instance != null && FindObjectOfType<EnvironmentUIBridge>() == null)
                 gameObject.AddComponent<EnvironmentUIBridge>();
+            RefreshDemoList();
         }
 
         public SubSystemType SystemType { get { return SubSystemType.UI; } }
@@ -88,6 +93,7 @@ namespace GoodHouse.UI
 
             if (!manager.ApplyPreset(preset))
                 Debug.LogError("UI preset is not configured: " + preset, this);
+            if (newState != SystemState.Demostrate) manager.SetVisible("demo", false);
         }
 
         private void OnCommandRequested(string command)
@@ -100,54 +106,143 @@ namespace GoodHouse.UI
                 case "enter_roam":
                     MainSystem.Instance?.SwitchTo(SystemState.Wander);
                     break;
-                case "solar_demo":
-                case "rain_demo":
-                case "energy_demo":
-                    MainSystem.Instance?.SwitchTo(SystemState.Demostrate);
-                    break;
                 case "auto_presentation":
-                    MainSystem.Instance?.SwitchTo(SystemState.Demostrate);
-                    StartPresentation();
+                    StartPresentation(presentationScriptId);
                     break;
                 case "presentation_next":
                     NextPresentation();
                     break;
                 case "presentation_restart":
-                    StartPresentation();
+                    StartPresentation(presentationScriptId);
                     break;
             }
         }
 
-        private void StartPresentation()
+        private DemostrationSystem EnsureDemoSystem()
         {
-            presentationStep = -1;
-            if (string.IsNullOrEmpty(presentationScriptId))
-            {
-                statusLabel.text = "未配置讲解脚本 ID";
-                return;
-            }
             var demo = DemostrationSystem.Instance;
+            if (demo == null) demo = FindObjectOfType<DemostrationSystem>();
             if (demo == null) demo = gameObject.AddComponent<DemostrationSystem>();
+            return demo;
+        }
+
+        private int RefreshDemoList()
+        {
+            if (demoContent == null) return 0;
+            foreach (Transform child in demoContent)
+            {
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
+
+            var demo = EnsureDemoSystem();
             demo.FetchScriptInfos();
-            if (VFXSystem.Instance == null)
+            var infos = demo.GetScriptInfos();
+            var ids = new List<string>(infos.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            var displayed = new HashSet<string>(StringComparer.Ordinal);
+            int count = 0;
+            count += AddPlannedEntry("通风流程", new[] { "通风", "ventilation", "vent" }, ids, infos, displayed);
+            count += AddPlannedEntry("光伏发电流程", new[] { "光伏", "photovoltaic", "solar" }, ids, infos, displayed);
+            count += AddPlannedEntry("火灾流程", new[] { "火灾", "fire" }, ids, infos, displayed);
+            foreach (var id in ids)
             {
-                statusLabel.text = "演示系统尚未就绪";
+                if (displayed.Contains(id)) continue;
+                var info = infos[id];
+                if (info == null) continue;
+                AddDemoEntry(string.IsNullOrWhiteSpace(info.scriptName) ? id : info.scriptName,
+                    string.IsNullOrWhiteSpace(info.description) ? "脚本 ID：" + id : info.description, id);
+                count++;
+            }
+            demoSummary.text = "选择流程 · 已接入 " + count + " 个脚本";
+            demoScroll.verticalNormalizedPosition = 1f;
+            return count;
+        }
+
+        private int AddPlannedEntry(string title, string[] keywords, List<string> ids,
+            Dictionary<string, ScriptMetaInfo> infos, HashSet<string> displayed)
+        {
+            foreach (var id in ids)
+            {
+                var info = infos[id];
+                if (info == null || displayed.Contains(id)) continue;
+                string name = info.scriptName ?? string.Empty;
+                foreach (var keyword in keywords)
+                {
+                    if (id.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) < 0 &&
+                        name.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    displayed.Add(id);
+                    AddDemoEntry(title, string.IsNullOrWhiteSpace(info.description)
+                        ? "脚本 ID：" + id : info.description, id);
+                    return 1;
+                }
+            }
+
+            AddDemoEntry(title, "演示脚本待接入", null);
+            return 0;
+        }
+
+        private void ShowDemoSelection()
+        {
+            int count = RefreshDemoList();
+            manager.SetVisible("demo", true);
+            statusLabel.text = count == 0 ? "暂无可用演示场景" : "请选择演示场景";
+        }
+
+        private void AddDemoEntry(string title, string description, string scriptId)
+        {
+            var item = new GameObject("Demonstration " + title, typeof(RectTransform), typeof(Image),
+                typeof(Button), typeof(LayoutElement));
+            var rect = item.GetComponent<RectTransform>();
+            rect.SetParent(demoContent, false);
+            item.GetComponent<LayoutElement>().preferredHeight = 78f;
+            item.GetComponent<Image>().color = scriptId == null ? Surface : Raised;
+            var button = item.GetComponent<Button>();
+            button.interactable = scriptId != null;
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = Accent;
+            colors.pressedColor = Hex("#3BAE88");
+            colors.selectedColor = Accent;
+            button.colors = colors;
+            if (scriptId != null) button.onClick.AddListener(() => StartPresentation(scriptId));
+            TextAt(title, rect, .04f, .48f, .96f, .94f, 18,
+                scriptId == null ? Muted : White, FontStyle.Bold);
+            TextAt(description, rect, .04f, .08f, .96f, .48f, 13, Muted);
+        }
+
+        private void StartPresentation(string scriptId)
+        {
+            if (string.IsNullOrEmpty(scriptId))
+            {
+                statusLabel.text = "请先选择演示场景或配置讲解脚本 ID";
                 return;
             }
-            if (!demo.GetScriptInfos().ContainsKey(presentationScriptId))
+            var demo = EnsureDemoSystem();
+            demo.FetchScriptInfos();
+            if (!demo.GetScriptInfos().TryGetValue(scriptId, out var info) || info == null)
             {
-                statusLabel.text = "未配置可用的讲解脚本";
+                statusLabel.text = "演示场景未找到：" + scriptId;
                 return;
             }
-            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Demostrations", presentationScriptId, "VFXScript.json")))
+            if (MainSystem.Instance == null || VFXSystem.Instance == null)
             {
-                statusLabel.text = "讲解脚本缺少 VFXScript.json";
+                statusLabel.text = "主系统或特效系统尚未就绪";
+                return;
+            }
+            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Demostrations", scriptId, "VFXScript.json")))
+            {
+                statusLabel.text = "演示场景缺少 VFXScript.json";
                 return;
             }
             demo.Terminate();
-            demo.LoadScript(presentationScriptId);
+            presentationStep = -1;
+            MainSystem.Instance.SwitchTo(SystemState.Demostrate);
+            demo.LoadScript(scriptId);
+            presentationScriptId = scriptId;
             presentationStep = 0;
-            statusLabel.text = "讲解已加载 · 点击下一步";
+            statusLabel.text = (string.IsNullOrWhiteSpace(info.scriptName) ? scriptId : info.scriptName) +
+                "已加载 · 点击下一步";
         }
 
         private void NextPresentation()
@@ -219,19 +314,49 @@ namespace GoodHouse.UI
 
             var mode = Panel("Mode switch", root, .035f, .795f, .49f, .865f, Surface);
             manager.Register("mode", mode.gameObject);
-            TextAt("视角模式", mode, .03f, .15f, .21f, .85f, 20, Muted);
-            ButtonAt("总览模式", mode, .22f, .17f, .48f, .83f, () => SwitchMode("overview"));
-            ButtonAt("漫游模式", mode, .50f, .17f, .75f, .83f, () => SwitchMode("roam"));
-            modeLabel = TextAt("当前：总览", mode, .77f, .15f, .98f, .85f, 17, Accent);
+            TextAt("视角模式", mode, .02f, .15f, .16f, .85f, 18, Muted);
+            ButtonAt("总览模式", mode, .17f, .17f, .37f, .83f, () => SwitchMode("overview"));
+            ButtonAt("漫游模式", mode, .38f, .17f, .58f, .83f, () => SwitchMode("roam"));
+            ButtonAt("演示模式", mode, .59f, .17f, .79f, .83f, ShowDemoSelection);
+            modeLabel = TextAt("当前：总览", mode, .80f, .15f, .99f, .85f, 16, Accent);
 
             var demo = Panel("Demonstrations", root, .035f, .31f, .26f, .765f, Surface);
             manager.Register("demo", demo.gameObject);
             TextAt("交互演示", demo, .07f, .88f, .92f, .98f, 25, White, FontStyle.Bold);
-            TextAt("选择场景，观察住宅系统响应", demo, .07f, .79f, .93f, .88f, 15, Muted);
-            ButtonAt("01   日照与光伏发电", demo, .07f, .63f, .93f, .75f, () => TriggerDemo("solar_demo", "正在演示：日照与光伏发电"));
-            ButtonAt("02   降雨与雨水回收", demo, .07f, .47f, .93f, .59f, () => TriggerDemo("rain_demo", "正在演示：降雨与雨水回收"));
-            ButtonAt("03   室内节能策略", demo, .07f, .31f, .93f, .43f, () => TriggerDemo("energy_demo", "室内节能演示尚未接入"));
-            ButtonAt("04   自动讲解流程", demo, .07f, .15f, .93f, .27f, () => { manager.ApplyPreset("presentation"); manager.Trigger("auto_presentation"); });
+            demoSummary = TextAt("读取演示场景中…", demo, .07f, .79f, .93f, .88f, 15, Muted);
+            var scrollObject = new GameObject("Demonstration Scroll View", typeof(RectTransform), typeof(ScrollRect));
+            var scrollRect = scrollObject.GetComponent<RectTransform>();
+            scrollRect.SetParent(demo, false);
+            Place(scrollRect, .07f, .15f, .93f, .77f);
+            var viewportObject = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            var viewport = viewportObject.GetComponent<RectTransform>();
+            viewport.SetParent(scrollRect, false);
+            Stretch(viewport);
+            viewportObject.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            var contentObject = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            demoContent = contentObject.GetComponent<RectTransform>();
+            demoContent.SetParent(viewport, false);
+            demoContent.anchorMin = new Vector2(0f, 1f);
+            demoContent.anchorMax = Vector2.one;
+            demoContent.pivot = new Vector2(.5f, 1f);
+            demoContent.anchoredPosition = Vector2.zero;
+            demoContent.sizeDelta = Vector2.zero;
+            var layout = contentObject.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 12f;
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            var fitter = contentObject.GetComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            demoScroll = scrollObject.GetComponent<ScrollRect>();
+            demoScroll.viewport = viewport;
+            demoScroll.content = demoContent;
+            demoScroll.horizontal = false;
+            demoScroll.vertical = true;
+            demoScroll.movementType = ScrollRect.MovementType.Clamped;
+            demoScroll.scrollSensitivity = 40f;
 
             ButtonAt("下一步", demo, .07f, .02f, .48f, .13f, () => manager.Trigger("presentation_next"));
             ButtonAt("重新播放", demo, .52f, .02f, .93f, .13f, () => manager.Trigger("presentation_restart"));
@@ -296,12 +421,6 @@ namespace GoodHouse.UI
             manager.ApplyPreset(preset);
             manager.Trigger(preset == "roam" ? "enter_roam" : "enter_overview");
             statusLabel.text = preset == "roam" ? "已切换至漫游模式" : "已切换至总览模式";
-        }
-
-        private void TriggerDemo(string command, string message)
-        {
-            manager.Trigger(command);
-            statusLabel.text = message;
         }
 
         private void SelectTopic(string topic)

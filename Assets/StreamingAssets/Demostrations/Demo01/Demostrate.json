@@ -1,5 +1,6 @@
 {
-    "scriptName": "火灾演示",
-    "description": "测试特效系统分步驱动。",
-    "length": 3
+    "scriptName": "火灾流程",
+    "description": "厨房起火后，火势逐步蔓延至整栋房屋。",
+    "length": 6,
+    "hideRoof": true
 }

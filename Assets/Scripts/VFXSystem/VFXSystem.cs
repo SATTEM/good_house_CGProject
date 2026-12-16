@@ -14,7 +14,6 @@ public class VFXSystem : MonoBehaviour, ISubSystem
     private Dictionary<VFXID, Queue<VFXObject>> _pool = new Dictionary<VFXID, Queue<VFXObject>>();
     private List<VFXObject> _activeVFX = new List<VFXObject>();
     private Dictionary<VFXObject, VFXRecord> _recordMap = new Dictionary<VFXObject, VFXRecord>();
-    private bool _registered;
 
     private VFXScriptData _currentScript;
     private int _currentStep = -1;
@@ -30,19 +29,8 @@ public class VFXSystem : MonoBehaviour, ISubSystem
 
     private void Start()
     {
-        if (MainSystem.Instance != null)
-        {
-            MainSystem.Instance.RegisterSubSystem(this);
-            _registered = MainSystem.Instance.GetSubSystem<VFXSystem>(SubSystemType.VFX) == this;
-        }
+        if (MainSystem.Instance != null) MainSystem.Instance.RegisterSubSystem(this);
         BuildPrefabDictionary();
-    }
-
-    private void OnDestroy()
-    {
-        if (_registered && MainSystem.Instance != null)
-            MainSystem.Instance.UnregisterSubSystem(this);
-        if (Instance == this) Instance = null;
     }
 
 
@@ -136,8 +124,6 @@ public class VFXSystem : MonoBehaviour, ISubSystem
     }
 
 
-    // ================= 本地存读档接口 =================
-
     public string SaveToFile(string fileName = "vfx_records.json") 
     {
         VFXSaveData saveData = new VFXSaveData();
@@ -175,12 +161,9 @@ public class VFXSystem : MonoBehaviour, ISubSystem
     }
 
 
-    // ================= 脚本分步演示驱动接口 =================
-
     public void InitScript(string scriptId)
     {
         _currentScriptId = scriptId;
-        // 【已修改回标准路径】直接去 StreamingAssets/Demostrations/[scriptId]/VFXScript.json 找文件
         string path = Path.Combine(Application.streamingAssetsPath, "Demostrations", scriptId, "VFXScript.json");
         
         if (!File.Exists(path))
@@ -276,7 +259,7 @@ public class VFXSystem : MonoBehaviour, ISubSystem
             {
                 foreach (var p in data.points)
                 {
-                    if (p != null && p.Length >= 3) desc.points.Add(new Vector3(p[0], p[1], p[2]));
+                    desc.points.Add(p);
                 }
             }
 
@@ -306,6 +289,7 @@ public class VFXSystem : MonoBehaviour, ISubSystem
         public float[] scale;
         public string colorHex;
         public float speed;
-        public List<float[]> points;
+        // 关键修改：JsonUtility 支持 List<Vector3>，不支持 List<float[]>
+        public List<Vector3> points;
     }
 }

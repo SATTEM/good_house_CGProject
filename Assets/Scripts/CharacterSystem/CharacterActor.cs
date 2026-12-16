@@ -34,7 +34,7 @@ namespace GoodHouse.Characters
             internal float animationRemaining;
             internal Action<bool> callback;
             internal State beforeAnimation;
-            internal float requestedYaw, currentYaw;
+            internal float requestedYaw, currentYaw, viewYaw, viewPitch, runPhase;
             internal bool turningHead;
         }
 
@@ -46,7 +46,73 @@ namespace GoodHouse.Characters
         private CharacterCatalog.Model model;
         private NavMeshAgent agent;
         private Animator animator;
-        private Transform head;
+        private Transform head, motionRoot;
+        private Vector3 rootAnchor;
+        private float viewYaw, viewPitch = 10f;
+        private bool manualMove, followAfterMove;
+        private int lastLookFrame = -1;
+        private float runPhase;
+        private RunSide left, right;
+        private Transform spine;
+
+        // Generic Rocketbox rigs do not expose Humanoid IK. Aim each segment
+        // using its actual child direction, independent of FBX local axes.
+        private sealed class RunSide
+        {
+            private Transform thigh, calf, foot, upperArm, forearm, hand;
+
+            public RunSide(Transform[] bones, string prefix)
+            {
+                Transform Find(string part) => Array.Find(bones, b => b.name == prefix + part);
+                thigh = Find("Thigh"); calf = Find("Calf"); foot = Find("Foot");
+                upperArm = Find("UpperArm"); forearm = Find("Forearm"); hand = Find("Hand");
+            }
+
+            private static void Aim(Transform joint, Transform child, Vector3 direction)
+            {
+                if (joint == null || child == null) return;
+                Vector3 from = child.position - joint.position;
+                if (from.sqrMagnitude > .000001f)
+                    joint.rotation = Quaternion.FromToRotation(from, direction) * joint.rotation;
+            }
+
+            public void Pose(Transform body, float phase)
+            {
+                float swing = Mathf.Sin(phase);
+                float recovery = Mathf.Max(0f, Mathf.Cos(phase));
+                Vector3 Segment(float degrees) =>
+                    body.rotation * Quaternion.Euler(-degrees, 0f, 0f) * Vector3.down;
+                float thighAngle = 16f + 35f * swing;
+                float knee = 27f + 59f * recovery + 12f * swing;
+                Quaternion footRotation = foot != null ? foot.rotation : Quaternion.identity;
+                Aim(thigh, calf, Segment(thighAngle));
+                Aim(calf, foot, Segment(thighAngle - knee));
+                if (foot != null) foot.rotation = Quaternion.AngleAxis(32f * recovery, body.right) * footRotation;
+                float arm = -15f - 32f * swing;
+                Aim(upperArm, forearm, Segment(arm));
+                Aim(forearm, hand, Segment(arm + 82f));
+            }
+        }
+
+        public Quaternion ViewRotation => Quaternion.Euler(viewPitch, viewYaw, 0f);
+
+        // Mouse deltas in degrees. Looking around never cancels a click-to-move path.
+        public void RotateView(float yawDelta, float pitchDelta)
+        {
+            viewYaw = Mathf.Repeat(viewYaw + yawDelta, 360f);
+            viewPitch = Mathf.Clamp(viewPitch + pitchDelta, -30f, 55f);
+            lastLookFrame = Time.frameCount;
+            if (!IsBusy && !manualMove && !followAfterMove)
+                SetHeadAndBodyFacing(Quaternion.Euler(0f, viewYaw, 0f) * Vector3.forward);
+        }
+
+        private void AlignBodyToView()
+        {
+            hasRequestedHeadRotation = false;
+            currentHeadYaw = 0f;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                Quaternion.Euler(0f, viewYaw, 0f), 360f * Time.deltaTime);
+        }
         private Renderer[] renderers;
         private Coroutine currentAction;
         private Action<bool> completion;
@@ -73,9 +139,17 @@ namespace GoodHouse.Characters
             agent = GetComponent<NavMeshAgent>();
             animator = GetComponentInChildren<Animator>();
             if (animator != null && animator.isHuman) head = animator.GetBoneTransform(HumanBodyBones.Head);
-            if (head == null)
-                foreach (var bone in GetComponentsInChildren<Transform>(true))
-                    if (bone.name == "Bip01 Head") { head = bone; break; }
+            viewYaw = rotation.eulerAngles.y;
+            var rig = GetComponentsInChildren<Transform>(true);
+            left = new RunSide(rig, "Bip01 L ");
+            right = new RunSide(rig, "Bip01 R ");
+            spine = Array.Find(rig, b => b.name == "Bip01 Spine");
+            foreach (var bone in rig)
+            {
+                if (head == null && bone.name == "Bip01 Head") head = bone;
+                if (bone.name == "Bip01" && bone != transform) motionRoot = bone;
+            }
+            if (motionRoot != null) rootAnchor = transform.InverseTransformPoint(motionRoot.position);
             if (head != null) staticHeadRelativeRotation = Quaternion.Inverse(transform.rotation) * head.rotation;
             renderers = GetComponentsInChildren<Renderer>(true);
             agent.speed = model.walkSpeed;
@@ -110,6 +184,19 @@ namespace GoodHouse.Characters
             position = head != null ? head.position : Vector3.zero;
             rotation = head != null ? head.rotation : Quaternion.identity;
             return head != null;
+        }
+
+        // Camera axes differ from the imported bone axes. Keep the raw pose API
+        // intact for animation consumers and remove the bind-pose offset here.
+        public bool TryGetEyePose(out Vector3 position, out Quaternion rotation)
+        {
+            if (!TryGetHeadPose(out position, out rotation)) return false;
+            Vector3 forward = rotation * Quaternion.Inverse(staticHeadRelativeRotation) * Vector3.forward;
+            Vector3 flat = Vector3.ProjectOnPlane(forward, Vector3.up);
+            float yaw = flat.sqrMagnitude > .0001f ? Quaternion.LookRotation(flat).eulerAngles.y : transform.eulerAngles.y;
+            float pitch = -Mathf.Asin(Mathf.Clamp(forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            rotation = Quaternion.Euler(Mathf.Clamp(pitch, -60f, 70f), yaw, 0f);
+            return true;
         }
 
         // Returns true when the move was accepted; completion reports whether a
@@ -151,34 +238,52 @@ namespace GoodHouse.Characters
             return true;
         }
 
-        internal bool MoveManually(Vector2 input)
+        internal bool MoveManually(Vector2 input, bool is_running = false)
         {
             if (!TryEnableNavMeshAgent()) return false;
             if (IsBusy) CancelAction();
-            var yaw = Quaternion.Euler(0f, transform.eulerAngles.y + currentHeadYaw, 0f);
-            var direction = yaw * new Vector3(input.x, 0f, input.y);
+
+            run = is_running;
+            followAfterMove = false;
+            manualMove = true;
+            AlignBodyToView();
+
+            float speed = run ? model.runSpeed : model.walkSpeed;
+            var direction = Quaternion.Euler(0f, viewYaw, 0f) * new Vector3(input.x, 0f, input.y);
+
             OpenNearbyDoors();
-            agent.Move(direction * (model.walkSpeed * Time.deltaTime));
-            PlayState(model.walkState);
+            agent.Move(direction * (speed * Time.deltaTime));
+
+            bool hasRunState = run && HasState(model.runState);
+            locomotionState = hasRunState ? model.runState : model.walkState;
+            PlayState(locomotionState);
+
+            if (animator != null)
+            {
+                if (hasRunState)
+                    animator.speed = 1f; // Run 有自己的 clip，不加速
+                else if (run)
+                    animator.speed = Mathf.Max(1f, model.runSpeed / Mathf.Max(0.1f, model.walkSpeed));
+                else
+                    animator.speed = 1f;
+            }
+
             return true;
         }
 
         internal void EndManualMove()
         {
+            manualMove = false;
+            run = false;
+            if (animator != null) animator.speed = 1f;
             if (!IsBusy) PlayState(model.idleState);
         }
 
         public void Face(Vector3 eulerAngles)
         {
-            // The current input adapter sends body yaw + one mouse delta.
-            if (ObjectId == "Player" && MainSystem.Instance != null &&
-                MainSystem.Instance.GetCurrentState() == SystemState.Wander)
-            {
-                float yaw = eulerAngles.y + (hasRequestedHeadRotation ? requestedHeadYaw : 0f);
-                SetHeadAndBodyFacing(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward);
-                return;
-            }
             CancelAction();
+            followAfterMove = false;
+            viewYaw = eulerAngles.y;
             hasRequestedHeadRotation = false;
             currentHeadYaw = 0f;
             transform.rotation = Quaternion.Euler(eulerAngles);
@@ -191,6 +296,8 @@ namespace GoodHouse.Characters
             worldDirection.y = 0f;
             if (worldDirection.sqrMagnitude < 0.0001f) return false;
             var desired = Quaternion.LookRotation(worldDirection.normalized, Vector3.up);
+            followAfterMove = false;
+            viewYaw = desired.eulerAngles.y;
             float angle = Quaternion.Angle(transform.rotation, desired);
             if (angle > 55f || head == null)
             {
@@ -208,6 +315,44 @@ namespace GoodHouse.Characters
 
         private void LateUpdate()
         {
+            // Follow path turns unless the user is actively orbiting. Never apply
+            // an old camera yaw to the body when the agent finishes turning.
+            if (followAfterMove && !IsBusy && !manualMove)
+            {
+                viewYaw = Mathf.MoveTowardsAngle(viewYaw, transform.eulerAngles.y, 240f * Time.deltaTime);
+                followAfterMove = Mathf.Abs(Mathf.DeltaAngle(viewYaw, transform.eulerAngles.y)) > 1f;
+            }
+            if (kind == ActionKind.Move && lastLookFrame != Time.frameCount)
+                viewYaw = Mathf.MoveTowardsAngle(viewYaw, transform.eulerAngles.y, 240f * Time.deltaTime);
+
+            // Rocketbox walk clips translate Bip01 over each cycle. Keep the agent
+            // as the only horizontal driver while retaining vertical gait motion.
+            if (motionRoot != null && kind != ActionKind.Animation && animator != null &&
+                animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+            {
+                int hash = animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+                if (hash == Animator.StringToHash(model.walkState) ||
+                    (!string.IsNullOrEmpty(model.runState) && hash == Animator.StringToHash(model.runState)))
+                {
+                    Vector3 anchor = transform.TransformPoint(rootAnchor);
+                    anchor.y = motionRoot.position.y;
+                    motionRoot.position = anchor;
+                    if ((kind == ActionKind.Move || manualMove) && run && model.runState == "Run" &&
+                            hash == Animator.StringToHash(model.runState) && spine != null)
+                    {
+                        float phaseSpeed = manualMove
+                            ? (run ? model.runSpeed : model.walkSpeed)
+                            : agent.velocity.magnitude;
+                        // Run uses the idle clip as a neutral pose, not a sped-up walk.
+                        runPhase = Mathf.Repeat(runPhase + phaseSpeed * Time.deltaTime *
+                            (2f * Mathf.PI / 2.05f), 2f * Mathf.PI);
+                        motionRoot.position += Vector3.up * (.045f * Mathf.Cos(2f * runPhase) - .065f);
+                        spine.rotation = Quaternion.AngleAxis(10f, transform.right) * spine.rotation;
+                        left.Pose(transform, runPhase);
+                        right.Pose(transform, runPhase + Mathf.PI);
+                    }
+                }
+            }
             if (hasRequestedHeadRotation && head != null)
             {
                 currentHeadYaw = Mathf.MoveTowards(currentHeadYaw, requestedHeadYaw, 180f * Time.deltaTime);
@@ -241,13 +386,16 @@ namespace GoodHouse.Characters
 
         private void StartMove(Vector3 target, bool shouldRun, Action<bool> callback)
         {
+            manualMove = followAfterMove = false;
+            hasRequestedHeadRotation = false;
+            currentHeadYaw = 0f;
             destination = target;
             run = shouldRun;
             completion = callback;
             kind = ActionKind.Move;
             agent.speed = shouldRun ? model.runSpeed : model.walkSpeed;
             locomotionState = shouldRun && HasState(model.runState) ? model.runState : model.walkState;
-            if (animator != null) animator.speed = shouldRun ? Mathf.Max(1f, model.runSpeed / Mathf.Max(0.1f, model.walkSpeed)) : 1f;
+            if (animator != null) animator.speed = 1f;
             int version = ++actionVersion;
             currentAction = StartCoroutine(MoveRoutine(version));
         }
@@ -260,7 +408,7 @@ namespace GoodHouse.Characters
             while (version == actionVersion)
             {
                 if (agent.CalculatePath(destination, path) && path.status == NavMeshPathStatus.PathComplete && agent.SetPath(path)) break;
-                OpenDoorsAlongRoute(destination);
+                OpenNearbyDoors();
                 elapsed += Time.deltaTime;
                 if (elapsed > 3f) { FinishMove(false); yield break; }
                 yield return null;
@@ -315,6 +463,9 @@ namespace GoodHouse.Characters
         private void FinishMove(bool success)
         {
             var callback = completion;
+            // Keep the view direction. Small mouse deltas after a path must not snap the body.
+            if (Mathf.Abs(Mathf.DeltaAngle(viewYaw, transform.eulerAngles.y)) > 55f)
+                followAfterMove = true;
             PauseWithoutCallback();
             locomotionState = model.idleState;
             if (animator != null) animator.speed = 1f;
@@ -341,6 +492,7 @@ namespace GoodHouse.Characters
                 visible = IsVisible, kind = kind, destination = destination,
                 run = run, animationId = animationId, animationRemaining = animationRemaining,
                 callback = completion, beforeAnimation = beforeAnimation,
+                viewYaw = viewYaw, viewPitch = viewPitch, runPhase = runPhase,
                 requestedYaw = requestedHeadYaw, currentYaw = currentHeadYaw, turningHead = hasRequestedHeadRotation,
                 animatorSpeed = animator != null ? animator.speed : 1f
             };
@@ -361,6 +513,9 @@ namespace GoodHouse.Characters
         private void RestoreState(State state)
         {
             if (state == null) return;
+            viewYaw = state.viewYaw;
+            viewPitch = state.viewPitch;
+            runPhase = state.runPhase;
             hasRequestedHeadRotation = state.turningHead;
             currentHeadYaw = state.currentYaw;
             requestedHeadYaw = state.requestedYaw;
@@ -395,22 +550,25 @@ namespace GoodHouse.Characters
             OpenDoors(Physics.OverlapSphereNonAlloc(transform.position, 1.2f, doorHits, -1, QueryTriggerInteraction.Collide));
         }
 
-        private void OpenDoorsAlongRoute(Vector3 target)
-        {
-            OpenDoors(Physics.OverlapCapsuleNonAlloc(transform.position + Vector3.up, target + Vector3.up,
-                1.2f, doorHits, -1, QueryTriggerInteraction.Collide));
-        }
-
         private void OpenDoors(int count)
         {
             for (int i = 0; i < count; ++i)
             {
                 var hit = doorHits[i];
+                if (hit == null) continue;
                 var adapter = hit.GetComponentInParent<ICharacterDoor>();
+                var item = hit.GetComponentInParent<InteractableBase>();
+                if (adapter == null && !(item is Door) && !(item is Gate)) continue;
+                Vector3 origin = transform.position + Vector3.up;
+                Vector3 delta = (hit is MeshCollider mesh && !mesh.convex
+                    ? hit.bounds.ClosestPoint(origin) : hit.ClosestPoint(origin)) - origin;
+                if (delta.sqrMagnitude > 1.2f * 1.2f) continue;
+                if (delta.sqrMagnitude > .001f && Physics.Raycast(origin, delta.normalized, out var obstruction,
+                    delta.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                    obstruction.collider != hit && !obstruction.transform.IsChildOf(hit.transform)) continue;
                 if (adapter != null) { adapter.OpenForCharacter(this); continue; }
                 var service = InteractSystem.Instance;
-                var item = hit.GetComponentInParent<InteractableBase>();
-                if (service == null || (!(item is Door) && !(item is Gate))) continue;
+                if (service == null) continue;
                 var id = item.GetID();
                 if (string.IsNullOrEmpty(id)) continue;
                 var state = service.GetItemState(id);

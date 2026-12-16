@@ -15,7 +15,7 @@ public class PowerPlane : ChangableBase
         min_value = 0f;     // 最低效率
         max_value = 100f;   // 最高效率
         unit = 10f;         // 每次按上下调 10%
-        switch_state = true;
+
     }
 
     public override void Switch()

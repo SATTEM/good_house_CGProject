@@ -56,7 +56,7 @@ namespace GoodHouse.Characters
                 !TryGet(roamingPlayer.objectId, out var player) || player == null) return;
             var input = InputSystem.Instance.GetMoveInput();
             if (input.sqrMagnitude > 0.001f)
-                walkingManually = player.MoveManually(input);
+                walkingManually = player.MoveManually(input, InputSystem.Instance.IsRunPressed());
             else if (walkingManually)
             {
                 player.EndManualMove();
@@ -94,10 +94,13 @@ namespace GoodHouse.Characters
             if (roamingPlayer == null || string.IsNullOrEmpty(roamingPlayer.objectId)) return;
             if (TryGet(roamingPlayer.objectId, out var player))
             {
-                if (newState != SystemState.Wander && !scriptMode && player != null)
+                if (scriptMode || player == null) return;
+                if (newState == SystemState.Wander) player.SetVisible(roamingPlayer.visible);
+                else
                 {
                     player.CancelAction();
                     player.EndManualMove();
+                    player.SetVisible(false);
                     walkingManually = false;
                 }
                 return;

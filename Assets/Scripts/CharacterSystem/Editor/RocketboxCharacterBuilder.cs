@@ -66,7 +66,11 @@ namespace GoodHouse.Characters.Editor
                 if (clip == null) throw new InvalidOperationException("Missing animation clip: " + animationPath);
                 var state = controller.layers[0].stateMachine.AddState(name);
                 state.motion = clip;
-                if (name == "Idle") controller.layers[0].stateMachine.defaultState = state;
+                if (name == "Idle")
+                {
+                    controller.layers[0].stateMachine.defaultState = state;
+                    controller.layers[0].stateMachine.AddState("Run").motion = clip;
+                }
                 if (name != "Idle" && name != "Walk")
                     actions.Add(new CharacterCatalog.AnimationAction { id = name, stateName = name, clip = clip, duration = clip.length });
             }
@@ -85,11 +89,12 @@ namespace GoodHouse.Characters.Editor
             root.SetActive(true);
             string prefabPath = Generated + "/" + id + ".prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+           
             Object.DestroyImmediate(root);
             return new CharacterCatalog.Model
             {
                 modelId = id, prefab = prefab, animatorController = controller,
-                idleState = "Idle", walkState = "Walk", runState = "Walk",
+                idleState = "Idle", walkState = "Walk", runState = "Run",
                 walkSpeed = 1.5f, runSpeed = 3f, animations = actions
             };
         }

@@ -2,15 +2,33 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using GoodHouse.Cameras;
+using GoodHouse.Characters;
 using GoodHouse.UI;
 using UnityEngine;
 
-[System.Serializable]
+[Serializable]
 public class ScriptMetaInfo
 {
     public string scriptName;
     public string description;
     public int length;
+    public bool hideRoof;
+}
+
+[Serializable]
+public class DemoCameraBinding
+{
+    public string scriptId;
+    public CameraInitializeTable initTable;
+    public CameraScript cameraScript;
+}
+
+[Serializable]
+public class DemoCharacterBinding
+{
+    public string scriptId;
+    public CharacterInitializeTable initTable;
+    public CharacterScriptAsset characterScript;
 }
 
 public class DemostrationSystem : MonoBehaviour, ISubSystem
@@ -18,31 +36,30 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
     public static DemostrationSystem Instance { get; private set; }
     public SubSystemType SystemType => SubSystemType.Demostrate;
 
-    private Dictionary<string, ScriptMetaInfo> _scriptMetaInfos = new Dictionary<string, ScriptMetaInfo>();
-    private string _currentScriptId = null;
-    private int _currentStep = -1;
+    [Header("演示脚本 ID -> 相机资产映射")]
+    [SerializeField] private DemoCameraBinding[] cameraBindings = new DemoCameraBinding[0];
+
+    [Header("演示脚本 ID -> 角色资产映射")]
+    [SerializeField] private DemoCharacterBinding[] characterBindings = new DemoCharacterBinding[0];
+
+    private readonly Dictionary<string, DemoCameraBinding> _cameraBindingMap = new Dictionary<string, DemoCameraBinding>();
+    private readonly Dictionary<string, DemoCharacterBinding> _characterBindingMap = new Dictionary<string, DemoCharacterBinding>();
+    private readonly Dictionary<string, ScriptMetaInfo> _scriptMetaInfos = new Dictionary<string, ScriptMetaInfo>();
     private readonly List<string> _openedWindows = new List<string>();
     private readonly List<Renderer> _hiddenRoof = new List<Renderer>();
 
-    // Solar 演示专用机位列表：0=西墙，1=东墙，2=北墙
-    private readonly Vector3[] _solarCamPositions = new Vector3[]
-    {
-        new Vector3(-10f, 3.5f, -1f),
-        new Vector3(10f, 3.5f, 2f),
-        new Vector3(1f, 3.5f, -10f)
-    };
-    private readonly Vector3[] _solarCamLookAt = new Vector3[]
-    {
-        new Vector3(-5f, 1.5f, -1f),
-        new Vector3(5f, 1.5f, 2f),
-        new Vector3(1.5f, 1.5f, -4f)
-    };
+    private string _currentScriptId = null;
+    private int _currentStep = -1;
+
 
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+        BuildCameraBindingMap();
+        BuildCharacterBindingMap();
     }
+
 
     private void Start()
     {
@@ -50,12 +67,41 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         FetchScriptInfos();
     }
 
+
     public void ResetToDefault(SystemState newState) { Terminate(); }
+
 
     public void OnSystemStateChange(SystemState newState)
     {
         if (newState != SystemState.Demostrate && _currentStep != -1) Terminate();
     }
+
+
+    private void BuildCameraBindingMap()
+    {
+        _cameraBindingMap.Clear();
+        if (cameraBindings == null) return;
+
+        foreach (var binding in cameraBindings)
+        {
+            if (binding == null || string.IsNullOrEmpty(binding.scriptId)) continue;
+            _cameraBindingMap[binding.scriptId] = binding;
+        }
+    }
+
+
+    private void BuildCharacterBindingMap()
+    {
+        _characterBindingMap.Clear();
+        if (characterBindings == null) return;
+
+        foreach (var binding in characterBindings)
+        {
+            if (binding == null || string.IsNullOrEmpty(binding.scriptId)) continue;
+            _characterBindingMap[binding.scriptId] = binding;
+        }
+    }
+
 
     public void FetchScriptInfos()
     {
@@ -78,7 +124,9 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         Debug.Log($"[DemostrationSystem] 扫描完成，共找到 {_scriptMetaInfos.Count} 个演示脚本。");
     }
 
+
     public Dictionary<string, ScriptMetaInfo> GetScriptInfos() { return _scriptMetaInfos; }
+
 
     public void LoadScript(string scriptId)
     {
@@ -87,20 +135,21 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         Terminate();
         _currentScriptId = scriptId;
 
-        if (string.Equals(scriptId, "Ventilation", StringComparison.OrdinalIgnoreCase))
-        {
+        if (_scriptMetaInfos.TryGetValue(scriptId, out var metaInfo) && metaInfo != null && metaInfo.hideRoof)
             HideRoof();
+
+        if (string.Equals(scriptId, "Ventilation", StringComparison.OrdinalIgnoreCase))
             OpenAllWindows();
-        }
-        else if (string.Equals(scriptId, "Solar", StringComparison.OrdinalIgnoreCase))
-        {
-            SetSolarCamera(0);
-        }
+
+        TryLoadAndInitCharacterScript(scriptId);
+        TryLoadAndInitCameraScript(scriptId);
 
         if (VFXSystem.Instance != null) VFXSystem.Instance.InitScript(scriptId);
+
         _currentStep = 0;
         Debug.Log($"[DemostrationSystem] 成功加载并初始化脚本: {scriptId}");
     }
+
 
     public void Next()
     {
@@ -109,49 +158,138 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         if (_currentStep >= info.length) return;
 
         _currentStep++;
-        if (VFXSystem.Instance != null) VFXSystem.Instance.NextStep();
 
-        if (string.Equals(_currentScriptId, "Solar", StringComparison.OrdinalIgnoreCase))
-        {
-            int stepIndex = Mathf.Clamp(_currentStep, 0, _solarCamPositions.Length - 1);
-            SetSolarCamera(stepIndex);
-        }
+        var characterSystem = GetCharacterSystem();
+        if (characterSystem != null) characterSystem.PerformScript();
+
+        var cameraSystem = GetCameraSystem();
+        if (cameraSystem != null) cameraSystem.PerformScript();
+
+        if (VFXSystem.Instance != null) VFXSystem.Instance.NextStep();
 
         Debug.Log($"[DemostrationSystem] 推进到时间步: {_currentStep}");
     }
+
 
     public void Terminate()
     {
         if (_currentScriptId != null)
         {
             if (VFXSystem.Instance != null) VFXSystem.Instance.ExitScript();
+
+            var cameraSystem = GetCameraSystem();
+            if (cameraSystem != null) cameraSystem.ExitScript();
+
+            var characterSystem = GetCharacterSystem();
+            if (characterSystem != null)
+            {
+                characterSystem.StepFinished -= OnCharacterStepFinished;
+                characterSystem.ExitScript();
+            }
+
             CloseOpenedWindows();
             RestoreRoof();
+
             _currentScriptId = null;
             _currentStep = -1;
             Debug.Log("[DemostrationSystem] 演示已终止，恢复原状。");
         }
         else
         {
+            var cameraSystem = GetCameraSystem();
+            if (cameraSystem != null) cameraSystem.ExitScript();
+
+            var characterSystem = GetCharacterSystem();
+            if (characterSystem != null)
+            {
+                characterSystem.StepFinished -= OnCharacterStepFinished;
+                characterSystem.ExitScript();
+            }
+
             CloseOpenedWindows();
             RestoreRoof();
         }
     }
 
-    private void SetSolarCamera(int stepIndex)
+
+    private CameraSystem GetCameraSystem()
     {
-        if (stepIndex < 0 || stepIndex >= _solarCamPositions.Length) return;
-
-        var cameraSystem = MainSystem.Instance == null ? null :
+        return MainSystem.Instance == null ? null :
             MainSystem.Instance.GetSubSystem<CameraSystem>(SubSystemType.Camera);
-
-        Vector3 pos = _solarCamPositions[stepIndex];
-        Vector3 lookAt = _solarCamLookAt[stepIndex];
-        Quaternion rot = Quaternion.LookRotation(lookAt - pos);
-
-        if (cameraSystem != null) cameraSystem.Set(pos, rot);
-        else if (Camera.main != null) Camera.main.transform.SetPositionAndRotation(pos, rot);
     }
+
+
+    private CharacterSystem GetCharacterSystem()
+    {
+        return MainSystem.Instance == null ? null :
+            MainSystem.Instance.GetSubSystem<CharacterSystem>(SubSystemType.Character);
+    }
+
+
+    private void TryLoadAndInitCameraScript(string scriptId)
+    {
+        var cameraSystem = GetCameraSystem();
+        if (cameraSystem == null) return;
+
+        if (!_cameraBindingMap.TryGetValue(scriptId, out var binding) || binding == null) return;
+        if (binding.initTable == null || binding.cameraScript == null)
+        {
+            Debug.LogWarning($"[DemostrationSystem] 脚本 {scriptId} 的相机资产未配置完整。");
+            return;
+        }
+
+        if (!cameraSystem.LoadScript(binding.initTable, binding.cameraScript, out string error))
+        {
+            Debug.LogWarning($"[DemostrationSystem] 相机脚本加载失败: {error}");
+            return;
+        }
+
+        if (!cameraSystem.InitAsScript(out string initError))
+        {
+            Debug.LogWarning($"[DemostrationSystem] 相机脚本初始化失败: {initError}");
+            return;
+        }
+
+        Debug.Log($"[DemostrationSystem] 相机脚本初始化成功: {scriptId}");
+    }
+
+
+    private void TryLoadAndInitCharacterScript(string scriptId)
+    {
+        var characterSystem = GetCharacterSystem();
+        if (characterSystem == null) return;
+
+        if (!_characterBindingMap.TryGetValue(scriptId, out var binding) || binding == null) return;
+        if (binding.initTable == null || binding.characterScript == null)
+        {
+            Debug.LogWarning($"[DemostrationSystem] 脚本 {scriptId} 的角色资产未配置完整。");
+            return;
+        }
+
+        if (!characterSystem.LoadScript(binding.initTable, binding.characterScript, out string error))
+        {
+            Debug.LogWarning($"[DemostrationSystem] 角色脚本加载失败: {error}");
+            return;
+        }
+
+        if (!characterSystem.InitAsScript(out string initError))
+        {
+            Debug.LogWarning($"[DemostrationSystem] 角色脚本初始化失败: {initError}");
+            return;
+        }
+
+        characterSystem.StepFinished -= OnCharacterStepFinished;
+        characterSystem.StepFinished += OnCharacterStepFinished;
+        Debug.Log($"[DemostrationSystem] 角色脚本初始化成功: {scriptId}");
+    }
+
+
+    private void OnCharacterStepFinished(int index, bool success)
+    {
+        if (!success)
+            Debug.LogWarning($"[DemostrationSystem] 角色时间步 {index} 执行失败，请检查 NavMesh 或移动路径。");
+    }
+
 
     private void HideRoof()
     {
@@ -182,6 +320,7 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         Debug.Log($"[DemostrationSystem] 已隐藏屋顶 {_hiddenRoof.Count} 个渲染器。");
     }
 
+
     private void RestoreRoof()
     {
         var building = MainSystem.Instance == null ? null :
@@ -197,6 +336,7 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
             if (renderer != null) renderer.enabled = true;
         _hiddenRoof.Clear();
     }
+
 
     private void OpenAllWindows()
     {
@@ -220,6 +360,7 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         Debug.Log($"[DemostrationSystem] 通风演示：已打开 {_openedWindows.Count} 扇窗户。");
     }
 
+
     private void CloseOpenedWindows()
     {
         if (_openedWindows.Count == 0 || InteractSystem.Instance == null) return;
@@ -235,6 +376,7 @@ public class DemostrationSystem : MonoBehaviour, ISubSystem
         Debug.Log($"[DemostrationSystem] 已恢复关闭 {_openedWindows.Count} 扇窗户。");
         _openedWindows.Clear();
     }
+
 
     private static bool IsType(string id, string type) =>
         id == type || id.EndsWith("-" + type, StringComparison.OrdinalIgnoreCase);

@@ -1,5 +1,6 @@
 {
     "scriptName": "通风流程",
     "description": "打开窗户，展示室内气流路径特效。",
-    "length": 1
+    "length": 1,
+    "hideRoof": true
 }

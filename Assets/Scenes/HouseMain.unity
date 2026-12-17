@@ -2528,6 +2528,9 @@ MonoBehaviour:
   unit: 1
   min_value: 16
   max_value: 30
+  louverOpenAngle: -50
+  louverClosedAngle: -80
+  louverTransitionDuration: 1.2
 --- !u!1001 &436036557
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3617,50 +3620,6 @@ Transform:
     type: 3}
   m_PrefabInstance: {fileID: 770199210}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &775290934
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 775290936}
-  - component: {fileID: 775290935}
-  m_Layer: 0
-  m_Name: GameObject
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &775290935
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 775290934}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 03c085e16226a9f43a7313c52bc09645, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!4 &775290936
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 775290934}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &779095361
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3970,7 +3929,7 @@ GameObject:
   - component: {fileID: 821819651}
   - component: {fileID: 821819652}
   m_Layer: 0
-  m_Name: DemostrationSystem
+  m_Name: DemostrateSystem
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4003,17 +3962,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 31ed592e30297f443964e2590b3f7c47, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  cameraBindings:
-  - scriptId: Solar
-    initTable: {fileID: 11400000, guid: 8d33921958873144282680cea5244e31, type: 2}
-    cameraScript: {fileID: 11400000, guid: 50faf1dbcea1e6347bff11b9accf8960, type: 2}
-  - scriptId: Ventilation
-    initTable: {fileID: 11400000, guid: 9b4d987b4482f4448b67b9a1c28b0d5f, type: 2}
-    cameraScript: {fileID: 11400000, guid: d3fcc12c8e60b59469344c1ce79a87fa, type: 2}
-  characterBindings:
-  - scriptId: Demo01
-    initTable: {fileID: 11400000, guid: 0e7880274966c534cbe5962af931e626, type: 2}
-    characterScript: {fileID: 11400000, guid: 9f98092b16b5a0d4c98a03e956409758, type: 2}
+  runtimeCatalog: []
 --- !u!1001 &822239924
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5968,6 +5917,9 @@ MonoBehaviour:
   unit: 1
   min_value: 16
   max_value: 30
+  louverOpenAngle: -50
+  louverClosedAngle: -80
+  louverTransitionDuration: 1.2
 --- !u!1001 &1285693634
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7607,6 +7559,9 @@ MonoBehaviour:
   unit: 1
   min_value: 16
   max_value: 30
+  louverOpenAngle: -50
+  louverClosedAngle: -80
+  louverTransitionDuration: 1.2
 --- !u!1 &1619650382
 GameObject:
   m_ObjectHideFlags: 0
@@ -7728,10 +7683,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   presentationScriptId: 
-  ventilationScriptId: Ventilation
-  solarScriptId: Solar
-  fireScriptId: Demo01
-  catalog: []
+  ventilationOverviewVfx: {fileID: 11400000, guid: 575256d026bb4ac0b44cff1c77a7fbea,
+    type: 2}
+  solarOverviewVfx: {fileID: 11400000, guid: 9fc09413bff541c5ad7f4a1410376f68, type: 2}
 --- !u!1001 &1624088956
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11102,4 +11056,3 @@ SceneRoots:
   - {fileID: 1756116567}
   - {fileID: 963710444}
   - {fileID: 2071032616}
-  - {fileID: 775290936}

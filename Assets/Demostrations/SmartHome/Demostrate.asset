@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c663929b6d5f4afb9f1187cecd5bb198, type: 3}
+  m_Name: Demostrate
+  m_EditorClassIdentifier: 
+  scriptName: "\u667A\u6167\u5BB6\u5C45"
+  description: "\u5C45\u6C11\u5728\u5C4B\u5916\u901A\u8FC7\u624B\u673A\u6A21\u62DF\u754C\u9762\u8FDC\u7A0B\u542F\u52A8\u5367\u5BA4\u7A7A\u8C03\uFF0C\u5BFC\u98CE\u677F\u81EA\u52A8\u6253\u5F00\u3002"
+  length: 2
+  hideRoof: 0

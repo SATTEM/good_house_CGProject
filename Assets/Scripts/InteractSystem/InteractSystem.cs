@@ -12,7 +12,13 @@ public class InteractSystem : MonoBehaviour, ISubSystem
     [SerializeField] private bool _debugAutoOpenAll = false;
 
     private Dictionary<string, IInteractable> _interactables = new Dictionary<string, IInteractable>();
+    private InteractScriptAsset _loadedScript;
+    private bool _scriptMode;
+    private int _nextScriptStep;
     public SubSystemType SystemType => SubSystemType.Interact;
+    public bool IsScriptMode => _scriptMode;
+    public int RemainingScriptSteps => _scriptMode && _loadedScript != null
+        ? Mathf.Max(0, _loadedScript.steps.Count - _nextScriptStep) : 0;
 
     private void Awake()
     {
@@ -106,6 +112,123 @@ public class InteractSystem : MonoBehaviour, ISubSystem
     public void OnSystemStateChange(SystemState newState) { }
     public void ResetToDefault(SystemState newState) { }
 
+    public bool LoadScript(InteractScriptAsset asset, out string error)
+    {
+        if (_scriptMode) { error = "Exit interact script mode before replacing the script."; return false; }
+        if (asset == null || asset.steps == null)
+        {
+            error = "Interact script or its steps are missing.";
+            return false;
+        }
+
+        int lastIndex = int.MinValue;
+        for (int i = 0; i < asset.steps.Count; i++)
+        {
+            InteractScriptStep step = asset.steps[i];
+            if (step == null || step.commands == null || step.index <= lastIndex)
+            {
+                error = "Interact step indices must be valid and strictly increasing.";
+                return false;
+            }
+            lastIndex = step.index;
+            var used = new HashSet<string>();
+            foreach (InteractScriptCommand command in step.commands)
+            {
+                if (command == null || string.IsNullOrEmpty(command.objectId) || !used.Add(command.objectId))
+                {
+                    error = "Interact step " + step.index + " has an empty or repeated object ID.";
+                    return false;
+                }
+                if (!_interactables.TryGetValue(command.objectId, out IInteractable item))
+                {
+                    error = "Unknown interactable ID: " + command.objectId;
+                    return false;
+                }
+                bool supported;
+                switch (command.action)
+                {
+                    case InteractScriptAction.Toggle: supported = item.Check(Command.Switch); break;
+                    case InteractScriptAction.SetOn:
+                    case InteractScriptAction.SetOff: supported = item is ISwitchable; break;
+                    case InteractScriptAction.Reset: supported = item.Check(Command.Reset); break;
+                    default: supported = false; break;
+                }
+                if (!supported)
+                {
+                    error = "Interactable " + command.objectId + " does not support " + command.action;
+                    return false;
+                }
+            }
+        }
+
+        _loadedScript = asset;
+        error = null;
+        return true;
+    }
+
+    public bool InitAsScript(out string error)
+    {
+        if (_scriptMode) { error = "Interact system is already in script mode."; return false; }
+        if (_loadedScript == null) { error = "Load an interact script first."; return false; }
+        _scriptMode = true;
+        _nextScriptStep = 0;
+        error = null;
+        return true;
+    }
+
+    public bool PerformScript()
+    {
+        if (!_scriptMode || _loadedScript == null || _nextScriptStep >= _loadedScript.steps.Count)
+            return false;
+        InteractScriptStep step = _loadedScript.steps[_nextScriptStep++];
+        bool succeeded = true;
+        foreach (InteractScriptCommand command in step.commands)
+        {
+            if (!_interactables.TryGetValue(command.objectId, out IInteractable item))
+            {
+                succeeded = false;
+                continue;
+            }
+            switch (command.action)
+            {
+                case InteractScriptAction.Toggle:
+                    item.Apply(Command.Switch);
+                    break;
+                case InteractScriptAction.SetOn:
+                    if (!EnsureSwitchState(item, true)) succeeded = false;
+                    break;
+                case InteractScriptAction.SetOff:
+                    if (!EnsureSwitchState(item, false)) succeeded = false;
+                    break;
+                case InteractScriptAction.Reset:
+                    item.Apply(Command.Reset);
+                    break;
+                default:
+                    succeeded = false;
+                    break;
+            }
+        }
+        return succeeded;
+    }
+
+    private static bool EnsureSwitchState(IInteractable item, bool on)
+    {
+        if (!(item is ISwitchable)) return false;
+        Dictionary<string, float> state = item.Get();
+        bool current = state != null && state.TryGetValue("switch_state", out float value) && value > 0f;
+        if (current == on) return true;
+        if (!item.Check(Command.Switch)) return false;
+        item.Apply(Command.Switch);
+        return true;
+    }
+
+    public void ExitScript()
+    {
+        _scriptMode = false;
+        _loadedScript = null;
+        _nextScriptStep = 0;
+    }
+
     public void Apply(Command command, List<string> ids)
     {
         foreach (var id in ids)
@@ -159,5 +282,34 @@ public class InteractSystem : MonoBehaviour, ISubSystem
     {
         if (_interactables.TryGetValue(id, out IInteractable item)) return item.Get();
         return null;
+    }
+
+    public Dictionary<string, Dictionary<string, float>> CaptureStateSnapshot()
+    {
+        var snapshot = new Dictionary<string, Dictionary<string, float>>();
+        foreach (var pair in _interactables)
+        {
+            Dictionary<string, float> state = pair.Value.Get();
+            if (state != null) snapshot[pair.Key] = new Dictionary<string, float>(state);
+        }
+        return snapshot;
+    }
+
+    public void RestoreStateSnapshot(Dictionary<string, Dictionary<string, float>> snapshot)
+    {
+        if (snapshot == null) return;
+        foreach (var pair in snapshot)
+        {
+            if (!_interactables.TryGetValue(pair.Key, out IInteractable item) || pair.Value == null) continue;
+
+            Dictionary<string, float> current = item.Get();
+            if (item is ISwitchable switchable && pair.Value.TryGetValue("switch_state", out float targetSwitch))
+            {
+                bool isOn = current != null && current.TryGetValue("switch_state", out float currentSwitch) && currentSwitch > 0f;
+                if (isOn != (targetSwitch > 0f)) switchable.Switch();
+            }
+            if (item is IChangable changable && pair.Value.TryGetValue("value", out float targetValue))
+                changable.Set(targetValue);
+        }
     }
 }

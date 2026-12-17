@@ -3970,7 +3970,7 @@ GameObject:
   - component: {fileID: 821819651}
   - component: {fileID: 821819652}
   m_Layer: 0
-  m_Name: DemostrationSystem
+  m_Name: DemostrateSystem
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4003,17 +4003,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 31ed592e30297f443964e2590b3f7c47, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  cameraBindings:
-  - scriptId: Solar
-    initTable: {fileID: 11400000, guid: 8d33921958873144282680cea5244e31, type: 2}
-    cameraScript: {fileID: 11400000, guid: 50faf1dbcea1e6347bff11b9accf8960, type: 2}
-  - scriptId: Ventilation
-    initTable: {fileID: 11400000, guid: 9b4d987b4482f4448b67b9a1c28b0d5f, type: 2}
-    cameraScript: {fileID: 11400000, guid: d3fcc12c8e60b59469344c1ce79a87fa, type: 2}
-  characterBindings:
-  - scriptId: Demo01
-    initTable: {fileID: 11400000, guid: 0e7880274966c534cbe5962af931e626, type: 2}
-    characterScript: {fileID: 11400000, guid: 9f98092b16b5a0d4c98a03e956409758, type: 2}
+  runtimeCatalog: []
 --- !u!1001 &822239924
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7728,10 +7718,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   presentationScriptId: 
-  ventilationScriptId: Ventilation
-  solarScriptId: Solar
-  fireScriptId: Demo01
-  catalog: []
+  ventilationOverviewVfx: {fileID: 11400000, guid: 575256d026bb4ac0b44cff1c77a7fbea, type: 2}
+  solarOverviewVfx: {fileID: 11400000, guid: 9fc09413bff541c5ad7f4a1410376f68, type: 2}
 --- !u!1001 &1624088956
 PrefabInstance:
   m_ObjectHideFlags: 0

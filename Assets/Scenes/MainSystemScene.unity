@@ -379,7 +379,7 @@ GameObject:
   - component: {fileID: 633764847}
   - component: {fileID: 633764846}
   m_Layer: 0
-  m_Name: DemostrationSystem
+  m_Name: DemostrateSystem
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

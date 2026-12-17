@@ -14,7 +14,11 @@ namespace GoodHouse.UI
     public sealed partial class HouseUIDemoBootstrap
     {
         private bool ready, overviewActive;
+        private bool isBirdEyeView = true;
+        private string currentViewName = "鸟瞰";
         private RectTransform topicBody;
+        private RectTransform cameraPanel;
+        private Text cameraStatusLabel;
         private Text summary;
         private RawImage overlay;
         private Texture2D heat;
@@ -24,8 +28,8 @@ namespace GoodHouse.UI
         private readonly List<string> ids = new List<string>();
         private readonly List<string> openedWindows = new List<string>();
         private readonly List<VFXObject> effects = new List<VFXObject>();
-        private readonly HashSet<Renderer> roofRenderers = new HashSet<Renderer>();
-        private readonly HashSet<GameObject> roofNodes = new HashSet<GameObject>();
+        private readonly Dictionary<Renderer, bool> roofRenderers = new Dictionary<Renderer, bool>();
+        private readonly Dictionary<GameObject, bool> roofNodes = new Dictionary<GameObject, bool>();
         private readonly Dictionary<string, Text> rows = new Dictionary<string, Text>();
         private readonly Dictionary<string, float> initialAc = new Dictionary<string, float>();
         private readonly HashSet<string> initiallyOn = new HashSet<string>();
@@ -47,8 +51,8 @@ namespace GoodHouse.UI
             overlay.enabled = false;
             var panel = Panel("OverviewPanel", root, .012f, .09f, .225f, .91f, Surface);
             manager.Register("OverviewPanel", panel.gameObject);
-            string[] names = { "温度", "通风", "光照", "光伏发电", "物件", "雨水利用" };
-            string[] keys = { "temperature", "ventilation", "lighting", "solar", "items", "rain" };
+            string[] names = { "温度", "通风", "光照", "光伏发电", "物件" };
+            string[] keys = { "temperature", "ventilation", "lighting", "solar", "items" };
             for (int i = 0; i < keys.Length; i++)
             {
                 var key = keys[i];
@@ -58,12 +62,14 @@ namespace GoodHouse.UI
             summary = TextAt("", panel, .05f, .69f, .95f, .825f, 20, Accent, FontStyle.Bold);
             topicBody = Panel("Controls", panel, .04f, .03f, .96f, .685f, Color.clear);
             topicBody.GetComponent<Image>().raycastTarget = false;
+            BuildCameraPanel(root);
         }
 
         private void Update()
         {
             if (Time.unscaledTime >= hideTipAt && manager.IsVisible("TipPanel"))
                 manager.SetVisible("TipPanel", false);
+            AnimatePhone();
             if (!overviewActive || Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .5f;
             RefreshTopic();
@@ -87,6 +93,12 @@ namespace GoodHouse.UI
                 initialAc.Add(id, value);
                 if (state.TryGetValue("switch_state", out var on) && on > 0) initiallyOn.Add(id);
             }
+            if (Cameras != null && manager.CurrentPreset == "overview" &&
+                MainSystem.Instance != null && MainSystem.Instance.GetCurrentState() == SystemState.Overview)
+                Cameras.Set("Overview");
+            isBirdEyeView = true;
+            currentViewName = "鸟瞰";
+            UpdateCameraStatus();
             SelectTopic(activeTopic);
         }
 
@@ -95,7 +107,6 @@ namespace GoodHouse.UI
             if (!overviewActive) return;
             overviewActive = false;
             ClearTopic();
-            SetRoof(true);
         }
 
         private void SetRoof(bool visible)
@@ -107,28 +118,53 @@ namespace GoodHouse.UI
                 {
                     if (node.name != "Roof" && node.name != "RoofTop" &&
                         node.name != "RoofBottom" && node.name != "RoofSide") continue;
-                    roofNodes.Add(node.gameObject);
+                    roofNodes[node.gameObject] = node.gameObject.activeSelf;
                     foreach (var renderer in node.GetComponentsInChildren<Renderer>(true))
-                        roofRenderers.Add(renderer);
+                        if (!roofRenderers.ContainsKey(renderer)) roofRenderers[renderer] = renderer.enabled;
                 }
-            if (visible)
-                foreach (var node in roofNodes) if (node != null) node.SetActive(true);
-            foreach (var renderer in roofRenderers) if (renderer != null) renderer.enabled = visible;
+            foreach (var node in roofNodes)
+                if (node.Key != null) node.Key.SetActive(visible);
+            foreach (var renderer in roofRenderers)
+                if (renderer.Key != null) renderer.Key.enabled = visible;
+        }
+
+        private void RestoreRoof()
+        {
+            if (Building != null) { Building.SetRoofVisible(true); return; }
+            if (roofNodes.Count == 0 && roofRenderers.Count == 0) return;
+            foreach (var pair in roofNodes)
+                if (pair.Key != null) pair.Key.SetActive(pair.Value);
+            foreach (var pair in roofRenderers)
+                if (pair.Key != null) pair.Key.enabled = pair.Value;
+            roofNodes.Clear();
+            roofRenderers.Clear();
         }
 
         private GoodHouse.Cameras.CameraSystem Cameras => MainSystem.Instance == null ? null :
             MainSystem.Instance.GetSubSystem<GoodHouse.Cameras.CameraSystem>(SubSystemType.Camera);
 
-        private void BuildLightingViews()
+        private void BuildCameraPanel(RectTransform root)
         {
-            TextAt("室内采光机位", topicBody, 0, .58f, 1, .68f, 18, Accent, FontStyle.Bold);
+            cameraPanel = Panel("CameraPanel", root, .765f, .50f, .988f, .905f, Surface);
+            manager.Register("CameraPanel", cameraPanel.gameObject);
+            TextAt("总览机位", cameraPanel, .05f, .86f, .95f, .97f, 19, White, FontStyle.Bold);
+            cameraStatusLabel = TextAt("当前机位  鸟瞰", cameraPanel, .05f, .74f, .95f, .84f, 14, Muted);
+            AddStand(0, "鸟瞰", "Overview");
+            AddStand(1, "正门", "GateOut");
             // HouseMain room origins are shared. Use room-local eye and window positions.
-            AddView(0, "客厅", "BottomMiddle", .95f, .35f, -1f, 3.85f);
-            AddView(1, "餐厅", "TopMiddle", 1.2f, -1.35f, -.9f, -4.76f);
-            AddView(2, "厨房", "TopLeft", 3.05f, -1.95f, 4.8f, -4.76f);
-            AddView(3, "卧室", "BottomLeft", 2.85f, 1.45f, 3.97f, 4.65f);
+            AddRoomView(2, "客厅", "BottomMiddle", .95f, .35f, -1f, 3.85f);
+            AddRoomView(3, "餐厅", "TopMiddle", 1.2f, -1.35f, -.9f, -4.76f);
+            AddRoomView(4, "厨房", "TopLeft", 3.05f, -1.95f, 4.8f, -4.76f);
+            AddRoomView(5, "卧室", "BottomLeft", 2.85f, 1.45f, 3.97f, 4.65f);
 
-            void AddView(int index, string label, string room, float x, float z, float tx, float tz)
+            void AddStand(int index, string label, string standId)
+            {
+                float left = .04f + index % 2 * .48f, bottom = .48f - index / 2 * .23f;
+                ButtonAt(label, cameraPanel, left, bottom, left + .44f, bottom + .19f,
+                    () => SelectCameraStand(standId, label));
+            }
+
+            void AddRoomView(int index, string label, string room, float x, float z, float tx, float tz)
             {
                 var anchor = GameObject.Find(room);
                 Vector3 eye = new Vector3(x, 1.55f, z);
@@ -138,18 +174,60 @@ namespace GoodHouse.UI
                     eye = anchor.transform.TransformPoint(eye);
                     target = anchor.transform.TransformPoint(target);
                 }
-                void SelectView() => Cameras?.Set(eye, Quaternion.LookRotation(target - eye));
-                float left = index % 2 * .52f, bottom = .44f - index / 2 * .14f;
-                ButtonAt(label, topicBody, left, bottom, left + .48f, bottom + .115f, SelectView);
-                if (index == 0) SelectView();
+                float left = .04f + index % 2 * .48f, bottom = .48f - index / 2 * .23f;
+                ButtonAt(label, cameraPanel, left, bottom, left + .44f, bottom + .19f,
+                    () => ApplyCameraPose(eye, Quaternion.LookRotation(target - eye), false, label));
             }
+        }
+
+        private void SelectCameraStand(string standId, string label)
+        {
+            if (Cameras == null || !Cameras.Set(standId)) return;
+            isBirdEyeView = string.Equals(standId, "Overview", StringComparison.OrdinalIgnoreCase);
+            currentViewName = label;
+            UpdateCameraStatus();
+            UpdateRoofVisibility();
+        }
+
+        private void ApplyCameraPose(Vector3 position, Quaternion rotation, bool birdEye, string label)
+        {
+            isBirdEyeView = birdEye;
+            currentViewName = label;
+            Cameras?.Set(position, rotation);
+            UpdateCameraStatus();
+            UpdateRoofVisibility();
+        }
+
+        private void UpdateCameraStatus()
+        {
+            if (cameraStatusLabel != null) cameraStatusLabel.text = "当前机位  " + currentViewName;
+        }
+
+        private void UpdateRoofVisibility()
+        {
+            if (!overviewActive) return;
+            SetRoof(activeTopic == "lighting" || !isBirdEyeView);
+        }
+
+        private void UpdateCameraPanelAvailability()
+        {
+            if (cameraPanel == null) return;
+            bool available = overviewActive && activeTopic != "temperature" && activeTopic != "ventilation";
+            cameraPanel.gameObject.SetActive(available);
+        }
+
+        private void ResetOverviewCamera()
+        {
+            if (manager.CurrentPreset == "overview" && MainSystem.Instance != null &&
+                MainSystem.Instance.GetCurrentState() == SystemState.Overview)
+                Cameras?.Set("Overview");
+            isBirdEyeView = true;
+            currentViewName = "鸟瞰";
+            UpdateCameraStatus();
         }
 
         private void ClearTopic()
         {
-            if (activeTopic == "lighting" && manager.CurrentPreset == "overview" &&
-                MainSystem.Instance != null && MainSystem.Instance.GetCurrentState() == SystemState.Overview)
-                Cameras?.Set("Overview");
             foreach (Transform child in topicBody)
             {
                 child.gameObject.SetActive(false);
@@ -168,6 +246,7 @@ namespace GoodHouse.UI
                 if (effect != null && effect.gameObject.activeSelf && VFXSystem.Instance != null)
                     VFXSystem.Instance.RecycleVFX(effect);
             effects.Clear();
+            RestoreRoof();
         }
 
         private static bool IsType(string id, string type) =>
@@ -193,7 +272,10 @@ namespace GoodHouse.UI
         {
             ClearTopic();
             activeTopic = key;
-            SetRoof(key == "lighting");
+            bool cameraUnavailable = key == "temperature" || key == "ventilation";
+            if (cameraUnavailable) ResetOverviewCamera();
+            UpdateCameraPanelAvailability();
+            UpdateRoofVisibility();
             page = 0;
             var env = EnvironmentSystem.Instance;
             if (key == "temperature")
@@ -210,11 +292,8 @@ namespace GoodHouse.UI
             {
                 foreach (var id in ids)
                     if (IsType(id, "Window") || IsType(id, "SingleWindow"))
-                    {
                         if (SwitchTo(id, true)) openedWindows.Add(id);
-                        if (key == "ventilation") ShowEffect(id, VFXID.Wind);
-                    }
-                if (key == "lighting") BuildLightingViews();
+                if (key == "ventilation") ShowScriptEffects(ventilationOverviewVfx);
                 if (key == "lighting" && env != null)
                 {
                     foreach (var id in ids)
@@ -229,10 +308,9 @@ namespace GoodHouse.UI
             }
             else if (key == "solar")
             {
-                var panel = ids.Find(id => IsType(id, "PowerPlane"));
-                if (panel != null) ShowEffect(panel, VFXID.GlowLine);
+                ShowScriptEffects(solarOverviewVfx);
             }
-            if (key == "solar" || key == "rain")
+            if (key == "solar")
                 ButtonAt("刷新数据", topicBody, 0, .79f, 1, .9f, () => { manager.RefreshMetrics(); manager.Trigger("refresh_metrics"); });
             manager.Trigger("show_" + key);
             RefreshTopic();
@@ -264,6 +342,7 @@ namespace GoodHouse.UI
         {
             ClearTopic();
             page += delta;
+            UpdateRoofVisibility();
             BuildItems();
             RefreshTopic();
         }
@@ -352,10 +431,6 @@ namespace GoodHouse.UI
                     int windows = ids.FindAll(id => IsType(id, "Window") || IsType(id, "SingleWindow")).Count;
                     summary.text = $"通风   {windows} 扇窗" + (env == null ? "" : $"\n风速   {env.GetWindSpeed():0.0} m/s");
                     break;
-                case "rain":
-                    var d = manager.CurrentMetrics;
-                    summary.text = d == null ? "雨水利用" : $"雨水储量   {d.rainStoredTons:0.0} t\n今日收集   {d.rainTodayLiters:0} L\n回用率   {d.rainReusePercent:0}%";
-                    break;
                 default:
                     var panel = ids.Find(id => IsType(id, "PowerPlane"));
                     var solar = panel == null ? null : State(panel);
@@ -366,33 +441,21 @@ namespace GoodHouse.UI
             }
         }
 
-        private void ShowEffect(string id, VFXID type)
+        private void ShowScriptEffects(VFXScriptAsset script)
         {
             var system = VFXSystem.Instance;
-            if (system == null || system.vfxConfig == null) return;
-            int split = id.IndexOf('-');
-            var anchor = GameObject.Find(split < 0 ? id : id.Substring(0, split) + "/" + id.Substring(split + 1));
-            if (anchor == null) return;
-            var mesh = anchor.GetComponentInChildren<Renderer>();
-            var start = mesh == null ? anchor.transform.position : mesh.bounds.center;
-            var end = new Vector3(0f, 1.5f, 0f);
-            var description = ScriptableObject.CreateInstance<VFXDescription>();
-            description.vfxID = type;
-            description.position = start;
-            if (type == VFXID.GlowLine)
+            if (system == null || script == null || script.steps == null) return;
+
+            foreach (var step in script.steps)
             {
-                description.mainColor = Color.yellow;
-                description.points.AddRange(new[] { start, new Vector3(end.x, start.y, end.z), end });
+                if (step == null || step.vfxList == null) continue;
+                foreach (var record in step.vfxList)
+                {
+                    if (record == null) continue;
+                    var effect = system.CreateVFX(record);
+                    if (effect != null) effects.Add(effect);
+                }
             }
-            else
-            {
-                var direction = end - start;
-                if (direction.sqrMagnitude > .001f) description.rotation = Quaternion.LookRotation(direction);
-                description.points.AddRange(new[] { start, end });
-            }
-            var effect = system.CreateVFX(description);
-            if (effect != null) effects.Add(effect);
-            Destroy(description);
         }
 
         private void DrawHeat()

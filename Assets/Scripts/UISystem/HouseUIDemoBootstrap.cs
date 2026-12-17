@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -11,9 +10,9 @@ namespace GoodHouse.UI
     public sealed partial class HouseUIDemoBootstrap : MonoBehaviour, ISubSystem
     {
         [SerializeField] private string presentationScriptId = "";
-        [SerializeField] private string ventilationScriptId = "Ventilation";
-        [SerializeField] private string solarScriptId = "Solar";
-        [SerializeField] private string fireScriptId = "Demo01";
+        [Header("总览面板展示脚本")]
+        [SerializeField] private VFXScriptAsset ventilationOverviewVfx;
+        [SerializeField] private VFXScriptAsset solarOverviewVfx;
         private static readonly Color Bg = Hex("#07121D");
         private static readonly Color Surface = Hex("#102333");
         private static readonly Color Raised = Hex("#173044");
@@ -39,7 +38,7 @@ namespace GoodHouse.UI
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
             BuildCanvas();
             InitializeCameraViewport();
-            manager.DefinePresetIfMissing("overview", "StatePanel", "MainScreen", "OverviewPanel", "OverviewToggle");
+            manager.DefinePresetIfMissing("overview", "StatePanel", "MainScreen", "OverviewPanel", "CameraPanel", "OverviewToggle");
             manager.DefinePreset("roam", "WanderExitButton");
             manager.DefinePresetIfMissing("presentation", "StatePanel", "MainScreen", "DemostratePanel");
             manager.PresetChanged += OnPresetChanged;
@@ -65,6 +64,8 @@ namespace GoodHouse.UI
             }
             if (previewCamera != null)
                 previewCamera.rect = originalCameraRect;
+            if (DemostrateSystem.Instance != null)
+                DemostrateSystem.Instance.StepFinished -= OnPresentationStepFinished;
             if (MainSystem.Instance != null)
                 MainSystem.Instance.UnregisterSubSystem(this);
         }
@@ -89,8 +90,8 @@ namespace GoodHouse.UI
         {
             if (newState != SystemState.Demostrate)
             {
-                if (presentationStep >= 0 && DemostrationSystem.Instance != null)
-                    DemostrationSystem.Instance.Terminate();
+                if (presentationStep >= 0 && DemostrateSystem.Instance != null)
+                    DemostrateSystem.Instance.Terminate();
                 presentationStep = -1;
             }
             string preset;
@@ -129,53 +130,19 @@ namespace GoodHouse.UI
             }
         }
 
-        private DemostrationSystem EnsureDemoSystem()
+        private DemostrateSystem EnsureDemoSystem()
         {
-            var demo = DemostrationSystem.Instance;
-            if (demo == null) demo = FindObjectOfType<DemostrationSystem>();
-            if (demo == null) demo = gameObject.AddComponent<DemostrationSystem>();
+            var demo = DemostrateSystem.Instance;
+            if (demo == null) demo = FindObjectOfType<DemostrateSystem>();
+            if (demo == null) demo = gameObject.AddComponent<DemostrateSystem>();
             return demo;
         }
 
-        [Serializable]
-        private sealed class DemoEntry
+        private Dictionary<string, ScriptMetaInfo> ReadDemoCatalog(DemostrateSystem demo)
         {
-            public string id;
-            public ScriptMetaInfo info;
-        }
-
-        [SerializeField, HideInInspector] private DemoEntry[] catalog = Array.Empty<DemoEntry>();
-
-#if UNITY_EDITOR
-        // Capture plain metadata in the build scene so players need no AssetDatabase.
-        internal void CollectDemoAssets()
-        {
-            const string root = "Assets/Demostrations";
-            var entries = new List<DemoEntry>();
-            if (UnityEditor.AssetDatabase.IsValidFolder(root))
-                foreach (string folder in UnityEditor.AssetDatabase.GetSubFolders(root))
-                {
-                    var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<ScriptableObject>(folder + "/Demostrate.asset");
-                    if (asset == null) continue;
-                    var info = JsonUtility.FromJson<ScriptMetaInfo>(JsonUtility.ToJson(asset));
-                    if (info == null) continue;
-                    entries.Add(new DemoEntry { id = Path.GetFileName(folder), info = info });
-                }
-            catalog = entries.ToArray();
-        }
-#endif
-
-        private Dictionary<string, ScriptMetaInfo> ReadDemoCatalog(DemostrationSystem demo)
-        {
-#if UNITY_EDITOR
-            CollectDemoAssets();
-#endif
+            // DemostrateSystem scans Assets/Demostrations/<id>/Demostrate.asset dynamically.
             demo.FetchScriptInfos();
-            var infos = demo.GetScriptInfos();
-            foreach (var entry in catalog)
-                if (entry.info != null && (entry.info.length > 0 || !infos.ContainsKey(entry.id)))
-                    infos[entry.id] = entry.info;
-            return infos;
+            return demo.GetScriptInfos();
         }
 
         private int RefreshDemoList()
@@ -190,39 +157,19 @@ namespace GoodHouse.UI
             var infos = ReadDemoCatalog(EnsureDemoSystem());
             var ids = new List<string>(infos.Keys);
             ids.Sort(StringComparer.Ordinal);
-            var displayed = new HashSet<string>(StringComparer.Ordinal);
             int count = 0;
-            if (catalog.Length == 0)
-            {
-                count += AddPlannedEntry("通风流程", ventilationScriptId, infos, displayed);
-                count += AddPlannedEntry("光伏发电流程", solarScriptId, infos, displayed);
-                count += AddPlannedEntry("火灾流程", fireScriptId, infos, displayed);
-            }
             foreach (var id in ids)
             {
-                if (displayed.Contains(id)) continue;
                 var info = infos[id];
                 if (info == null) continue;
                 AddDemoEntry(string.IsNullOrWhiteSpace(info.scriptName) ? id : info.scriptName,
-                    string.IsNullOrWhiteSpace(info.description) ? "脚本 ID：" + id : info.description, id);
+                    (string.IsNullOrWhiteSpace(info.description) ? "脚本 ID：" + id : info.description) +
+                    $" · {info.length} 个时间步", id);
                 count++;
             }
             demoSummary.text = "选择流程 · 共 " + count + " 个演示场景";
             demoScroll.verticalNormalizedPosition = 1f;
             return count;
-        }
-
-        private int AddPlannedEntry(string title, string id,
-            Dictionary<string, ScriptMetaInfo> infos, HashSet<string> displayed)
-        {
-            if (!string.IsNullOrWhiteSpace(id) && infos.TryGetValue(id, out var info) &&
-                info != null && displayed.Add(id))
-            {
-                AddDemoEntry(title, info.description ?? "", id);
-                return 1;
-            }
-            AddDemoEntry(title, "待接入", null);
-            return 0;
         }
 
         private void ShowDemoSelection()
@@ -269,35 +216,46 @@ namespace GoodHouse.UI
                 Tip("演示场景未找到：" + scriptId);
                 return;
             }
-            if (MainSystem.Instance == null || VFXSystem.Instance == null)
+            if (MainSystem.Instance == null)
             {
-                Tip("主系统或特效系统尚未就绪");
-                return;
-            }
-            if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "Demostrations", scriptId, "VFXScript.json")))
-            {
-                Tip("演示场景缺少 VFXScript.json");
+                Tip("主系统尚未就绪");
                 return;
             }
             manager.SetVisible("demo", false);
             demo.Terminate();
-            presentationStep = -1;
+            // Leave overview first so its temporary UI effects/windows are restored
+            // before the demo transaction captures the baseline state.
             MainSystem.Instance.SwitchTo(SystemState.Demostrate);
-            demo.LoadScript(scriptId);
+            demo.StepFinished -= OnPresentationStepFinished;
+            demo.StepFinished += OnPresentationStepFinished;
+            if (!demo.LoadScript(scriptId, out string error) || !demo.InitScript(out error))
+            {
+                demo.StepFinished -= OnPresentationStepFinished;
+                MainSystem.Instance.SwitchTo(SystemState.Overview);
+                Tip("演示加载失败：" + error);
+                return;
+            }
             presentationScriptId = scriptId;
             presentationStep = 0;
-            progressLabel.text = $"{info.scriptName}  0/{info.length}";
-            Tip((string.IsNullOrWhiteSpace(info.scriptName) ? scriptId : info.scriptName) +
-                "已加载 · 点击下一步");
+            string title = string.IsNullOrWhiteSpace(info.scriptName) ? scriptId : info.scriptName;
+            progressLabel.text = $"{title}  0/{info.length}";
+            ApplyPhoneStep(demo.CurrentPhone);
+            string openingPrompt = demo.CurrentPrompt;
+            Tip(string.IsNullOrEmpty(openingPrompt) ? title + "已加载 · 点击下一步" : openingPrompt, 8f);
         }
 
         private void NextPresentation()
         {
-            var demo = DemostrationSystem.Instance;
+            var demo = DemostrateSystem.Instance;
             if (demo == null || presentationStep < 0 ||
-                !demo.GetScriptInfos().TryGetValue(presentationScriptId, out var info))
+                !demo.TryGetScriptInfo(presentationScriptId, out var info))
             {
                 Tip("请先加载讲解脚本");
+                return;
+            }
+            if (demo.IsStepRunning)
+            {
+                Tip("当前时间步仍在执行，请稍候");
                 return;
             }
             if (presentationStep >= info.length)
@@ -305,14 +263,31 @@ namespace GoodHouse.UI
                 Tip("讲解已结束");
                 return;
             }
-            if (!demo.TryNext(out int completedStep))
+            if (!demo.TryNext(out _))
             {
                 Tip("演示未能推进，请检查脚本或重新播放");
                 return;
             }
-            presentationStep = completedStep;
-            progressLabel.text = $"{info.scriptName}  {presentationStep}/{info.length}";
-            if (presentationStep == info.length) Tip("演示已完成");
+            if (demo.IsStepRunning) Tip("演示推进中…");
+        }
+
+        private void OnPresentationStepFinished(int step, bool success)
+        {
+            if (presentationStep < 0 || string.IsNullOrEmpty(presentationScriptId)) return;
+            var demo = DemostrateSystem.Instance;
+            if (demo == null || !demo.TryGetScriptInfo(presentationScriptId, out var info)) return;
+            presentationStep = step;
+            string title = string.IsNullOrWhiteSpace(info.scriptName) ? presentationScriptId : info.scriptName;
+            progressLabel.text = $"{title}  {presentationStep}/{info.length}";
+            ApplyPhoneStep(demo.CurrentPhone);
+            if (!success) Tip("该时间步执行失败，请检查脚本配置");
+            else
+            {
+                string prompt = demo.CurrentPrompt;
+                if (!string.IsNullOrEmpty(prompt)) Tip(prompt, 8f);
+                else if (presentationStep == info.length) Tip("演示已完成", 5f);
+                else Tip($"已推进到第 {presentationStep} 步");
+            }
         }
 
         private void BuildCanvas()
@@ -364,6 +339,7 @@ namespace GoodHouse.UI
             var tips = Panel("TipPanel", root, .54f, .924f, .986f, .986f, Surface);
             manager.Register("TipPanel", tips.gameObject);
             statusLabel = TextAt("", tips, .04f, .1f, .96f, .9f, 18, White);
+            BuildPhone(root);
             var demo = Panel("Demonstrations", root, .25f, .37f, .52f, .915f, Surface);
             manager.Register("demo", demo.gameObject);
             TextAt("交互演示", demo, .07f, .88f, .92f, .98f, 25, White, FontStyle.Bold);
@@ -434,16 +410,17 @@ namespace GoodHouse.UI
             manager.Trigger(preset == "roam" ? "enter_roam" : "enter_overview");
         }
 
-        private void Tip(string message)
+        private void Tip(string message, float duration = 3f)
         {
             statusLabel.text = message;
-            hideTipAt = Time.unscaledTime + 3f;
+            hideTipAt = Time.unscaledTime + duration;
             manager.SetVisible("TipPanel", true);
         }
 
         private void OnPresetChanged(string preset)
         {
             manager.SetVisible("demo", false);
+            ApplyPhoneStep(null);
             if (previewCamera != null) previewCamera.rect = new Rect(0, 0, 1, 1);
             modeLabel.text = preset == "roam" ? "当前：漫游" : preset == "presentation" ? "当前：演示" : "当前：总览";
             if (preset == "roam")
@@ -504,17 +481,4 @@ namespace GoodHouse.UI
         }
     }
 
-#if UNITY_EDITOR
-    internal sealed class DemoCatalogBuildProcessor : UnityEditor.Build.IProcessSceneWithReport
-    {
-        public int callbackOrder => 0;
-        public void OnProcessScene(UnityEngine.SceneManagement.Scene scene, UnityEditor.Build.Reporting.BuildReport report)
-        {
-            if (report == null) return;
-            foreach (var root in scene.GetRootGameObjects())
-                foreach (var ui in root.GetComponentsInChildren<HouseUIDemoBootstrap>(true))
-                    ui.CollectDemoAssets();
-        }
-    }
-#endif
 }

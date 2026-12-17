@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 222f86b1cf5545818bc328ae71ba7a9a, type: 3}
+  m_Name: VFXScript
+  m_EditorClassIdentifier: 
+  steps:
+  - vfxList: []
+  - vfxList:
+    - vfxID: 3
+      position: {x: 3.5, y: 1, z: -3.78}
+      rotation: {x: 0, y: -0.948324, z: 0, w: 0.317305}
+      scale: {x: 0.34, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: 0.65, y: 1, z: -3.78}
+      rotation: {x: 0, y: 0.961262, z: 0, w: 0.275637}
+      scale: {x: 0.38, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: -0.9, y: 1, z: -2.32}
+      rotation: {x: 0, y: 0.707107, z: 0, w: 0.707107}
+      scale: {x: 0.49, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: 0.08, y: 1, z: 0.12}
+      rotation: {x: 0, y: 1, z: 0, w: 0}
+      scale: {x: 0.82, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: -1, y: 1, z: 1.985}
+      rotation: {x: 0, y: 0.707107, z: 0, w: 0.707107}
+      scale: {x: 0.373, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: 1.02, y: 1, z: 1.985}
+      rotation: {x: 0, y: 0.707107, z: 0, w: 0.707107}
+      scale: {x: 0.373, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: 3.42, y: 1, z: 2.39}
+      rotation: {x: 0, y: 0.786396, z: 0, w: 0.617722}
+      scale: {x: 0.47, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: -3.09, y: 1, z: 3.56}
+      rotation: {x: 0, y: 0.423409, z: 0, w: 0.905939}
+      scale: {x: 0.3, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []
+    - vfxID: 3
+      position: {x: -1.59, y: 1, z: 3.16}
+      rotation: {x: 0, y: -0.41866, z: 0, w: 0.908143}
+      scale: {x: 0.2, y: 0.4, z: 0.16}
+      mainColor: {r: 1, g: 1, b: 1, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points: []

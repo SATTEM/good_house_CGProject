@@ -15,6 +15,16 @@ MonoBehaviour:
   initialCharacters:
   - modelId: Male
     objectId: Resident
-    position: {x: -3, y: 0, z: 3.8}
-    eulerAngles: {x: 0, y: 148.3, z: 0}
+    position: {x: 0.8, y: 0, z: 0.9}
+    eulerAngles: {x: 0, y: 20, z: 0}
+    visible: 1
+  - modelId: Male
+    objectId: FirefighterA
+    position: {x: 7, y: 0, z: 5.6}
+    eulerAngles: {x: 0, y: 202, z: 0}
+    visible: 1
+  - modelId: Female
+    objectId: FirefighterB
+    position: {x: 7.6, y: 0, z: 6.1}
+    eulerAngles: {x: 0, y: 198, z: 0}
     visible: 1

@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74f73a2f11724103becf21dcb7b5b7a9, type: 3}
+  m_Name: CameraScript
+  m_EditorClassIdentifier: 
+  steps:
+  - index: 1
+    command:
+      operation: 2
+      pose:
+        standId: 
+        position: {x: 3.45, y: 1.42, z: -3}
+        eulerAngles: {x: 14.667251, y: 25.114845, z: 0.0000006618998}
+        fieldOfView: 42
+      duration: 1.6
+      orbitCenter: {x: 0, y: 0, z: 0}
+      orbitDegrees: 90
+      characterId: 
+      controlPoint: {x: 0, y: 0, z: 0}
+      fieldOfView: 0
+      shakeAmplitude: 1.5
+      shakeFrequency: 18
+  - index: 2
+    command:
+      operation: 0
+      pose:
+        standId: 
+        position: {x: 1.2, y: 1.45, z: -1.2}
+        eulerAngles: {x: 4.854685, y: 356.34778, z: -0.0000000133882425}
+        fieldOfView: 58
+      duration: 1
+      orbitCenter: {x: 0, y: 0, z: 0}
+      orbitDegrees: 90
+      characterId: 
+      controlPoint: {x: 0, y: 0, z: 0}
+      fieldOfView: 0
+      shakeAmplitude: 1.5
+      shakeFrequency: 18
+  - index: 3
+    command:
+      operation: 0
+      pose:
+        standId: 
+        position: {x: 11, y: 2.9, z: 8.6}
+        eulerAngles: {x: 5.9527893, y: 223.12212, z: 0}
+        fieldOfView: 52
+      duration: 1
+      orbitCenter: {x: 0, y: 0, z: 0}
+      orbitDegrees: 90
+      characterId: 
+      controlPoint: {x: 0, y: 0, z: 0}
+      fieldOfView: 0
+      shakeAmplitude: 1.5
+      shakeFrequency: 18

@@ -27,3 +27,6 @@ MonoBehaviour:
   - vfxID: 4
     prefab: {fileID: 1569989096049423890, guid: 36802ac164148964e98db8dc640f13a3,
       type: 3}
+  - vfxID: 5
+    prefab: {fileID: 8743064413432680015, guid: 458a7eaacc3127041a587600dda4314a,
+      type: 3}

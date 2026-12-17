@@ -90,7 +90,9 @@ namespace GoodHouse.Characters
 
         public void OnSystemStateChange(SystemState newState)
         {
-            if (newState != SystemState.Demostrate && scriptMode) ExitScript();
+            // Entering a demo must not mutate roaming actors before InitAsScript captures them.
+            if (newState == SystemState.Demostrate) return;
+            if (scriptMode) ExitScript();
             if (roamingPlayer == null || string.IsNullOrEmpty(roamingPlayer.objectId)) return;
             if (TryGet(roamingPlayer.objectId, out var player))
             {

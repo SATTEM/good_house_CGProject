@@ -16,36 +16,12 @@ MonoBehaviour:
   - index: 1
     commands: []
   - index: 2
-    commands: []
+    commands:
+    - objectId: Resident
+      operation: 0
+      vector: {x: 1, y: 0, z: 10}
+      animationId: 
+      visible: 0
+      run: 1
   - index: 3
-    commands:
-    - objectId: Resident
-      operation: 0
-      vector: {x: -1.4, y: 0, z: 2.5}
-      animationId: 
-      visible: 0
-      run: 1
-  - index: 4
-    commands:
-    - objectId: Resident
-      operation: 0
-      vector: {x: 1, y: 0, z: 3.2}
-      animationId: 
-      visible: 0
-      run: 1
-  - index: 5
-    commands:
-    - objectId: Resident
-      operation: 0
-      vector: {x: 1, y: 0, z: 5.4}
-      animationId: 
-      visible: 0
-      run: 1
-  - index: 6
-    commands:
-    - objectId: Resident
-      operation: 2
-      vector: {x: 0, y: 180, z: 0}
-      animationId: 
-      visible: 0
-      run: 0
+    commands: []

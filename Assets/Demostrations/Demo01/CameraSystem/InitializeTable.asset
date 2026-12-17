@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dfe7add5e9c4e0b9402a2c147b99ba9, type: 3}
+  m_Name: InitializeTable
+  m_EditorClassIdentifier: 
+  camera:
+    standId: 
+    position: {x: 3.05, y: 1.58, z: -3.65}
+    eulerAngles: {x: 11.948777, y: 27.390244, z: -0.00000021817051}
+    fieldOfView: 52

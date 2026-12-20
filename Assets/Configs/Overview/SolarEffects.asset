@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: VFXScript
   m_EditorClassIdentifier: 
   steps:
-  - vfxList: []
   - vfxList:
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
@@ -25,10 +24,9 @@ MonoBehaviour:
       isPlaying: 1
       points:
       - {x: 0, y: 4.1, z: 0}
-      - {x: 0, y: 3.34, z: 0}
-      - {x: 3, y: 3.35, z: 1.5}
-      - {x: 6.08, y: 2.88, z: 3}
-      - {x: 6.08, y: 2.62, z: 3}
+      - {x: 0, y: 2.95, z: 0}
+      - {x: 0.2, y: 2.95, z: 0}
+      - {x: 0.2, y: 2.95, z: -3.2}
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
@@ -38,58 +36,7 @@ MonoBehaviour:
       extraFloatValue: 0
       isPlaying: 1
       points:
-      - {x: 6.08, y: 2.62, z: 3}
-      - {x: 6.08, y: 0.82, z: 3}
-      - {x: 5.95, y: 0.8, z: 3}
-    - vfxID: 2
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0, y: 0, z: 0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
-      playbackSpeed: 1
-      extraFloatValue: 0
-      isPlaying: 1
-      points:
-      - {x: 6.08, y: 2.62, z: 3}
-      - {x: 6.08, y: 2.62, z: 2.16}
-      - {x: 5.46, y: 2.62, z: 2.16}
-  - vfxList:
-    - vfxID: 2
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0, y: 0, z: 0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
-      playbackSpeed: 1
-      extraFloatValue: 0
-      isPlaying: 1
-      points:
-      - {x: 5.46, y: 2.62, z: 2.16}
-      - {x: 5.46, y: 2.34, z: 2.16}
-      - {x: 5.43, y: 2.31, z: 2.16}
-    - vfxID: 2
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0, y: 0, z: 0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
-      playbackSpeed: 1
-      extraFloatValue: 0
-      isPlaying: 1
-      points:
-      - {x: 5.46, y: 2.62, z: 2.16}
-      - {x: 5.46, y: 2.9, z: 2.16}
-      - {x: 4.7, y: 2.92, z: 2.32}
-      - {x: 3.8, y: 2.95, z: 2.5}
-    - vfxID: 2
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0, y: 0, z: 0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
-      playbackSpeed: 1
-      extraFloatValue: 0
-      isPlaying: 1
-      points:
-      - {x: 3.8, y: 2.95, z: 2.5}
-      - {x: 3.8, y: 2.95, z: 1.61}
+      - {x: 0.2, y: 2.95, z: 0}
       - {x: 0.2, y: 2.95, z: 1.61}
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
@@ -100,8 +47,29 @@ MonoBehaviour:
       extraFloatValue: 0
       isPlaying: 1
       points:
-      - {x: 0.2, y: 2.95, z: 1.61}
-      - {x: 0.2, y: 2.95, z: -0.2}
+      - {x: 0.2, y: 2.95, z: -3.2}
+      - {x: 4, y: 2.95, z: -3.2}
+    - vfxID: 2
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points:
+      - {x: 0.2, y: 2.95, z: -3.2}
+      - {x: -3.55, y: 2.95, z: -3.2}
+    - vfxID: 2
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points:
+      - {x: -3.55, y: 2.95, z: -3.2}
       - {x: -3.55, y: 2.95, z: -0.2}
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
@@ -123,30 +91,9 @@ MonoBehaviour:
       extraFloatValue: 0
       isPlaying: 1
       points:
-      - {x: -3.55, y: 2.95, z: -0.2}
-      - {x: -3.55, y: 2.95, z: -3.2}
-    - vfxID: 2
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0, y: 0, z: 0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
-      playbackSpeed: 1
-      extraFloatValue: 0
-      isPlaying: 1
-      points:
-      - {x: -3.55, y: 2.95, z: -3.2}
-      - {x: 0.2, y: 2.95, z: -3.2}
-    - vfxID: 2
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0, y: 0, z: 0, w: 1}
-      scale: {x: 1, y: 1, z: 1}
-      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
-      playbackSpeed: 1
-      extraFloatValue: 0
-      isPlaying: 1
-      points:
-      - {x: 0.2, y: 2.95, z: -3.2}
       - {x: 4, y: 2.95, z: -3.2}
+      - {x: 4, y: 2.95, z: 2.5}
+      - {x: 3.8, y: 2.95, z: 2.5}
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
@@ -156,7 +103,6 @@ MonoBehaviour:
       extraFloatValue: 0
       isPlaying: 1
       points:
-      - {x: 4, y: 2.95, z: -3.2}
       - {x: 4, y: 2.95, z: -0.38}
       - {x: 4.8, y: 2.95, z: -0.38}
     - vfxID: 2
@@ -168,10 +114,10 @@ MonoBehaviour:
       extraFloatValue: 0
       isPlaying: 1
       points:
-      - {x: -3.55, y: 2.95, z: 2.3}
-      - {x: -5.6, y: 2.95, z: 2.3}
-      - {x: -5.6, y: 2.95, z: 2.594}
-      - {x: -5.6, y: 2.31, z: 2.594}
+      - {x: 3.8, y: 2.95, z: 2.5}
+      - {x: 5.404, y: 2.95, z: 2.5}
+      - {x: 5.404, y: 2.95, z: 2.156}
+      - {x: 5.404, y: 2.31, z: 2.156}
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
@@ -181,10 +127,36 @@ MonoBehaviour:
       extraFloatValue: 0
       isPlaying: 1
       points:
-      - {x: -5.6, y: 2.95, z: 2.3}
-      - {x: -6.08, y: 2.95, z: 2.3}
-      - {x: -6.08, y: 0.82, z: 1.78}
-      - {x: -5.95, y: 0.8, z: 1.78}
+      - {x: 5.404, y: 2.95, z: 2.5}
+      - {x: 5.95, y: 2.95, z: 2.5}
+      - {x: 5.95, y: 2.95, z: 2.978}
+      - {x: 5.95, y: 0.78, z: 2.978}
+    - vfxID: 2
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points:
+      - {x: -3.55, y: 2.95, z: 2.3}
+      - {x: -5.504, y: 2.95, z: 2.3}
+      - {x: -5.504, y: 2.95, z: 2.594}
+      - {x: -5.504, y: 2.31, z: 2.594}
+    - vfxID: 2
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points:
+      - {x: -5.504, y: 2.95, z: 2.3}
+      - {x: -6.05, y: 2.95, z: 2.3}
+      - {x: -6.05, y: 2.95, z: 1.772}
+      - {x: -6.05, y: 0.78, z: 1.772}
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
@@ -195,9 +167,9 @@ MonoBehaviour:
       isPlaying: 1
       points:
       - {x: -3.55, y: 2.95, z: -3.2}
-      - {x: -5.6, y: 2.95, z: -3.2}
-      - {x: -5.6, y: 2.95, z: -3.18}
-      - {x: -5.6, y: 2.31, z: -3.18}
+      - {x: -5.504, y: 2.95, z: -3.2}
+      - {x: -5.504, y: 2.95, z: -3.18}
+      - {x: -5.504, y: 2.31, z: -3.18}
     - vfxID: 2
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
@@ -207,7 +179,31 @@ MonoBehaviour:
       extraFloatValue: 0
       isPlaying: 1
       points:
-      - {x: -5.6, y: 2.95, z: -3.2}
-      - {x: -6.08, y: 2.95, z: -3.2}
-      - {x: -6.08, y: 0.82, z: -4}
-      - {x: -5.95, y: 0.8, z: -4}
+      - {x: -5.504, y: 2.95, z: -3.2}
+      - {x: -6.05, y: 2.95, z: -3.2}
+      - {x: -6.05, y: 2.95, z: -4.023}
+      - {x: -6.05, y: 0.78, z: -4.023}
+    - vfxID: 2
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points:
+      - {x: 0.666, y: 2.95, z: -3.2}
+      - {x: 0.666, y: 2.95, z: -4.554}
+      - {x: 0.666, y: 2.31, z: -4.554}
+    - vfxID: 2
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+      mainColor: {r: 1, g: 0.933333, b: 0, a: 1}
+      playbackSpeed: 1
+      extraFloatValue: 0
+      isPlaying: 1
+      points:
+      - {x: 1.488, y: 2.95, z: -3.2}
+      - {x: 1.488, y: 2.95, z: -5}
+      - {x: 1.488, y: 0.78, z: -5}

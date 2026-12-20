@@ -2509,7 +2509,7 @@ Transform:
   m_Children:
   - {fileID: 1305728534}
   - {fileID: 72310132}
-  m_Father: {fileID: 1631566430}
+  m_Father: {fileID: 596165008}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &413250166
 MonoBehaviour:
@@ -2970,6 +2970,7 @@ Transform:
   - {fileID: 637485139}
   - {fileID: 691414279}
   - {fileID: 1002349008}
+  - {fileID: 413250165}
   m_Father: {fileID: 1412398666}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &637485138
@@ -4256,6 +4257,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 902536146}
+  - component: {fileID: 902536147}
   m_Layer: 0
   m_Name: AirConditioner
   m_TagString: Untagged
@@ -4280,6 +4282,26 @@ Transform:
   - {fileID: 1168969053}
   m_Father: {fileID: 1235426986}
   m_LocalEulerAnglesHint: {x: 0, y: -90, z: 0}
+--- !u!114 &902536147
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 902536145}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e6681c1f977f87479f4eed8e809ea1f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  switch_state: 0
+  value: 26
+  unit: 1
+  min_value: 16
+  max_value: 30
+  louverOpenAngle: -50
+  louverClosedAngle: -80
+  louverTransitionDuration: 1.2
 --- !u!1001 &902549858
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7816,7 +7838,6 @@ Transform:
   - {fileID: 8457348068144571453}
   - {fileID: 2069844208487844657}
   - {fileID: 822239925}
-  - {fileID: 413250165}
   m_Father: {fileID: 1412398666}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1645850484
